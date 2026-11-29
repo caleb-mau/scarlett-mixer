@@ -103,6 +103,19 @@ final class ScarlettEndpoints: ObservableObject {
     }
     func uid(_ name: String) -> String? { available[name] }
 
+    /// Official system Installer handles the one-time administrator
+    /// authorization and allows selecting only the desired bus endpoints.
+    func openAudioSetup() {
+        guard let package = Bundle.main.resourceURL?
+            .appendingPathComponent("Scarlett-Buses-Choices.pkg"),
+            FileManager.default.fileExists(atPath: package.path) else {
+            message = "Audio setup package is not bundled. Use the standalone installer."
+            return
+        }
+        message = "Choose the audio buses you actually use in the macOS Installer."
+        NSWorkspace.shared.open(package)
+    }
+
     func prepareAll(_ names: [String]) {
         let valid = Array(Set(names)).sorted()
         guard !valid.isEmpty && valid.allSatisfy({ Self.key(for: $0) != nil }) else {
@@ -148,6 +161,12 @@ final class ScarlettEndpoints: ObservableObject {
     }
 
     func prepare(_ name: String, uninstall: Bool = false) {
+        if !uninstall && ["Game", "Chat", "Music", "Browser", "System", "Sounds", "Mic"].contains(name),
+           let package = Bundle.main.resourceURL?.appendingPathComponent("Scarlett-Buses-Choices.pkg"),
+           FileManager.default.fileExists(atPath: package.path) {
+            openAudioSetup()
+            return
+        }
         guard let key = Self.key(for: name) else {
             message = "Use an English bus name with letters, digits or spaces."
             return

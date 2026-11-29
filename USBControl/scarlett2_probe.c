@@ -121,11 +121,67 @@ static int setConfig(Control *c,int index,uint8_t value,uint32_t activation){
   return sendCommand(c,0x00800002u,++c->sequence,body,4,NULL,0);
 }
 
+
+static int printStatus(Control *c,int productID,uint32_t firmware){
+  printf("firmware=%u\n",firmware);
+  if(productID==0x8218 && firmware>=2115){
+    const struct {const char *name;uint32_t offset;} fields[]={
+      {"direct_monitor",0x108},
+      {"instrument_mode",0x03d},
+      {"air_mode",0x03e},
+      {"phantom_48v",0x046},
+    };
+    for(size_t i=0;i<sizeof(fields)/sizeof(fields[0]);i++){
+      uint8_t value=0;
+      if(readConfig(c,fields[i].offset,1,&value)!=0){
+        puts("ERROR read_failed");
+        puts("END");fflush(stdout);
+        return -1;
+      }
+      printf("%s=%u\n",fields[i].name,(unsigned)value);
+    }
+  }
+  puts("END");
+  fflush(stdout);
+  return 0;
+}
+
+static int writeMapped(Control *c,int productID,uint32_t firmware,const char *spec){
+  if(productID!=0x8218 || firmware<2115)return -1;
+  const char *eq=strchr(spec,'=');
+  if(!eq || eq==spec || !eq[1])return -2;
+  const struct {const char *name;uint32_t activation;int max;uint32_t address;} control[]={
+    {"direct_monitor",12,2,0x108},
+    {"instrument_mode",10,1,0x03d},
+    {"air_mode",11,2,0x03e},
+    {"phantom_48v",9,1,0x046}
+  };
+  for(size_t i=0;i<sizeof(control)/sizeof(control[0]);i++){
+    size_t length=(size_t)(eq-spec);
+    if(strlen(control[i].name)!=length ||
+       strncmp(control[i].name,spec,length)!=0)continue;
+    if(strspn(eq+1,"0123456789")!=strlen(eq+1))return -3;
+    int value=atoi(eq+1);
+    if(value<0 || value>control[i].max)return -4;
+    if(setConfig(c,0,(uint8_t)value,control[i].activation)!=0)return -5;
+    uint8_t actual=0;
+    if(readConfig(c,control[i].address,1,&actual)!=0 || actual!=value)
+      return -6;
+    printf("verified_%s=%d\n",control[i].name,value);
+    return 0;
+  }
+  return -7;
+}
+
 int main(int argc,char **argv){
-  const int productID=argc>1?(int)strtol(argv[1],NULL,0):0x8218;
+  const int session=(argc>1 && strcmp(argv[1],"--session")==0);
+  const int productID=session?(argc>2?(int)strtol(argv[2],NULL,0):0x8218)
+                             :(argc>1?(int)strtol(argv[1],NULL,0):0x8218);
   const char *setName=NULL;
   int setValue=-1;
-  if(argc==4 && strcmp(argv[2],"--set")==0){
+  if(session && argc<=3){
+    // The USB interface stays claimed until stdin closes or a USB error occurs.
+  }else if(argc==4 && strcmp(argv[2],"--set")==0){
     const char *eq=strchr(argv[3],'=');
     if(!eq){fprintf(stderr,"Expected --set key=value\\n");return 2;}
     setName=argv[3];
@@ -246,6 +302,30 @@ int main(int argc,char **argv){
         printf("%s=%u\n",fields[j].name,(unsigned)value[0]);
       else
         printf("%s=unavailable\n",fields[j].name);
+    }
+  }
+  if(session){
+    puts("END");
+    fflush(stdout);
+    char line[128]={0};
+    while(fgets(line,sizeof(line),stdin)){
+      line[strcspn(line,"\r\n")]=0;
+      if(strcmp(line,"quit")==0)break;
+      if(strcmp(line,"refresh")==0){
+        if(printStatus(&c,productID,firmware)!=0){result=13;break;}
+      }else if(strncmp(line,"set ",4)==0){
+        int writeResult=writeMapped(&c,productID,firmware,line+4);
+        if(writeResult!=0){
+          printf("ERROR set_failed_%d\nEND\n",writeResult);
+          fflush(stdout);
+        }else if(printStatus(&c,productID,firmware)!=0){
+          result=14;break;
+        }
+      }else{
+        puts("ERROR unknown_command");
+        puts("END");
+        fflush(stdout);
+      }
     }
   }
 done:

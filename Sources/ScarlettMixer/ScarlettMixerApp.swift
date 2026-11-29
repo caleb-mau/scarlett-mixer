@@ -24,6 +24,7 @@ struct ScarlettMixerApp: App {
     @StateObject private var endpoints = ScarlettEndpoints()
     @StateObject private var bridge = ScarlettBusBridge()
     @StateObject private var runtime = ScarlettRuntime()
+    @StateObject private var usb = ScarlettUSBControl()
 
     var body: some Scene {
         Window("Scarlett Mixer", id: "main") {
@@ -33,12 +34,13 @@ struct ScarlettMixerApp: App {
                 .environmentObject(hardware)
                 .environmentObject(endpoints)
                 .environmentObject(bridge)
+                .environmentObject(usb)
                 .frame(minWidth: 960, minHeight: 700)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     runtime.start(router: router, mixer: mixer,
                                   hardware: hardware, endpoints: endpoints,
-                                  bridge: bridge)
+                                  bridge: bridge, usb: usb)
                 }
         }
         .windowStyle(.hiddenTitleBar)

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.calebmau.scarlettmixer",
+  "Name": "Scarlett Mixer",
+  "Category": "Scarlett Mixer",
+  "CategoryIcon": "imgs/category",
+  "Description": "Control Scarlett Mixer volume, mutes, sound pads, scenes, and routing from Stream Deck keys and dials.",
+  "Author": "Caleb Media Studio LLC",
+  "Version": "0.3.1.0",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "Nodejs": {
+    "Version": "24"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "15"
+    }
+  ],
+  "CodePath": "bin/plugin.js",
+  "Icon": "imgs/plugin-icon",
+  "Actions": [
+    {
+      "UUID": "com.calebmau.scarlettmixer.volume",
+      "Name": "Mix Volume",
+      "Tooltip": "Adjust mixer faders or turn a Stream Deck + dial.",
+      "Icon": "imgs/volume",
+      "States": [
+        {
+          "Image": "imgs/volume",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ],
+      "PropertyInspectorPath": "pi/inspector.html",
+      "Controllers": [
+        "Keypad",
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$B1",
+        "TriggerDescription": {
+          "Rotate": "Volume",
+          "Push": "Mute"
+        }
+      }
+    },
+    {
+      "UUID": "com.calebmau.scarlettmixer.mute",
+      "Name": "Mute / Unmute",
+      "Tooltip": "Toggle a mix's mute state.",
+      "Icon": "imgs/mute",
+      "States": [
+        {
+          "Image": "imgs/mute",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ],
+      "PropertyInspectorPath": "pi/inspector.html"
+    },
+    {
+      "UUID": "com.calebmau.scarlettmixer.pad",
+      "Name": "Soundboard Pad",
+      "Tooltip": "Play a soundboard pad.",
+      "Icon": "imgs/pad",
+      "States": [
+        {
+          "Image": "imgs/pad",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ],
+      "PropertyInspectorPath": "pi/inspector.html"
+    },
+    {
+      "UUID": "com.calebmau.scarlettmixer.scene",
+      "Name": "Recall Scene",
+      "Tooltip": "Load a saved Scarlett Mixer scene.",
+      "Icon": "imgs/scene",
+      "States": [
+        {
+          "Image": "imgs/scene",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ],
+      "PropertyInspectorPath": "pi/inspector.html"
+    },
+    {
+      "UUID": "com.calebmau.scarlettmixer.route",
+      "Name": "Route Mix",
+      "Tooltip": "Route a mix to its named device, Scarlett or Mac output.",
+      "Icon": "imgs/route",
+      "States": [
+        {
+          "Image": "imgs/route",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ],
+      "PropertyInspectorPath": "pi/inspector.html"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scarlett Mixer Action</title>
+<style>
+:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+body { margin: 0; background: #212124; color: #ebebef; padding: 15px; font-size: 12px; }
+h1 { font-size: 13px; font-weight: 650; margin: 0 0 10px; }
+p { line-height: 1.5; color: #b3b3b7; margin: 6px 0 16px; }
+label { display: block; font-weight: 550; font-size: 11px; color: #d9d9db; margin: 14px 0 6px; }
+select,input { display: block; width: 100%; box-sizing: border-box; background: #323238;
+  color: white; border: 1px solid #525259; border-radius: 6px; padding: 8px 9px;
+  font: inherit; outline-color: #ed3f52; }
+button { background: #ae293b; color: #fff; padding: 7px 10px; border: 0; border-radius: 6px; cursor: pointer; }
+#status { font-size: 11px; padding: 8px 10px; border-radius: 6px; color: #ddd;
+  background: #313136; margin-bottom: 14px; }
+#status.connected { color: #8be0a9; }
+.field { display: none; }
+.field.show { display: block; }
+small { display: block; color: #a8a8ac; margin: 9px 0 0; line-height: 1.5; }
+footer { border-top: 1px solid #414147; padding-top: 13px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<h1>Scarlett Mixer</h1>
+<div id="status">Checking mixer connection…</div>
+<div class="field" data-for="volume mute route">
+<label for="group">Mix</label><select id="group"><option value="Game">Game</option></select>
+</div>
+<div class="field" data-for="volume">
+<label for="operation">Key press</label>
+<select id="operation">
+  <option value="increase">Increase volume</option>
+  <option value="decrease">Decrease volume</option>
+  <option value="set">Set volume</option>
+  <option value="toggle">Mute / unmute</option>
+</select>
+<label for="step">Volume step (%)</label><input type="number" min="1" max="25" step="1" id="step" value="5">
+<label for="value">Set volume (%)</label><input type="number" min="0" max="100" step="1" id="value" value="50">
+<small>Stream Deck + dial: rotate to adjust volume, press to mute or unmute.</small>
+</div>
+<div class="field" data-for="pad">
+<label for="pad">Sound pad</label><select id="pad"><option value="0">Sound 1</option></select>
+</div>
+<div class="field" data-for="scene">
+<label for="scene">Saved scene</label><select id="scene"><option value="">Choose a scene</option></select>
+<small>Save scenes in Scarlett Mixer before selecting one here.</small>
+</div>
+<div class="field" data-for="route">
+<label for="destination">Send mix to</label>
+<select id="destination">
+<option value="bus">(Scarlett) named audio device</option>
+<option value="scarlett">Physical Scarlett output</option>
+<option value="system">Default Mac output</option>
+</select>
+</div>
+<footer>
+<button id="refresh" type="button">Refresh mixer options</button>
+<small>Requires Scarlett Mixer running on this computer. Commands never leave localhost.</small>
+</footer>
+<script src="inspector.js"></script>
+</body>
+</html>

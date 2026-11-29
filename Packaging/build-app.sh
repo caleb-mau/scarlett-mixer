@@ -16,6 +16,14 @@ cp Licenses/libusb-LGPL-2.1.txt "$APP/Contents/Resources/Licenses/libusb-LGPL-2.
 cp build/scarlett2_probe "$APP/Contents/Helpers/scarlett2_probe"
 cp build/scarlett-bridge "$APP/Contents/Helpers/scarlett-bridge"
 cp Licenses/BlackHole-GPL3-LICENSE.txt "$APP/Contents/Resources/Licenses/BlackHole-GPL3.txt"
+BUS_CHOICES="$PWD/build/Scarlett-Buses-Choices.pkg"
+if [[ -f "$BUS_CHOICES" ]]; then
+  cp "$BUS_CHOICES" "$APP/Contents/Resources/Scarlett-Buses-Choices.pkg"
+fi
+STREAMDECK_PLUGIN="$PWD/build/StreamDeck/com.calebmau.scarlettmixer.streamDeckPlugin"
+if [[ -f "$STREAMDECK_PLUGIN" ]]; then
+  cp "$STREAMDECK_PLUGIN" "$APP/Contents/Resources/Scarlett-Mixer.streamDeckPlugin"
+fi
 TOOLS_STAGE="$PWD/build/DeviceToolsStage"
 rm -rf "$TOOLS_STAGE"
 mkdir -p "$TOOLS_STAGE/ThirdParty"

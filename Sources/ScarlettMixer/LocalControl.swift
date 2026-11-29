@@ -31,8 +31,10 @@ final class LocalControl {
                 Task { @MainActor [weak self] in
                     let response = self?.respond(to: request) ?? (503, "Not ready")
                     let body = response.1
+                    let jsonContent = request.contains("GET /state ")
+                    let contentType = jsonContent ? "application/json" : "text/plain"
                     let reply = "HTTP/1.1 \(response.0) STATUS\r\n" +
-                        "Content-Type: text/plain; charset=utf-8\r\n" +
+                        "Content-Type: \(contentType); charset=utf-8\r\n" +
                         "Content-Length: \(body.utf8.count)\r\n" +
                         "Connection: close\r\n\r\n" + body
                     connection.send(content: Data(reply.utf8),
@@ -61,6 +63,31 @@ final class LocalControl {
         }
         if first[0] == "GET", url.path == "/health" {
             return (200, "Scarlett Mixer ready")
+        }
+        if first[0] == "GET", url.path == "/state" {
+            // Read-only snapshot for Stream Deck key and dial synchronization.
+            let state: [String: Any] = [
+                "version": 1,
+                "groups": studio.groups,
+                "levels": Dictionary(uniqueKeysWithValues: studio.groups.map {
+                    ($0, studio.level(for: $0))
+                }),
+                "muted": studio.groups.filter { studio.isMuted($0) },
+                "routes": Dictionary(uniqueKeysWithValues: studio.appGroups.map {
+                    ($0, studio.output(for: $0))
+                }),
+                "scenes": studio.scenes.map { ["id": $0.id.uuidString, "name": $0.name] },
+                "pads": studio.pads.enumerated().map {
+                    ["index": $0.offset, "name": $0.element.label] as [String: Any]
+                },
+                "scarlettConnected": studio.selectedScarlettUID != nil
+            ]
+            guard let bytes = try? JSONSerialization.data(
+                withJSONObject: state, options: [.sortedKeys]),
+                let result = String(data: bytes, encoding: .utf8) else {
+                return (500, "State unavailable")
+            }
+            return (200, result)
         }
         guard first[0] == "POST" else { return (405, "POST required") }
         let path = url.path.split(separator: "/").map(String.init)

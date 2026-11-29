@@ -159,7 +159,7 @@ struct RoutingWorkspace: View {
 
 struct ScarlettInputWorkspace: View {
     @EnvironmentObject private var hardware: ScarlettHardware
-    @StateObject private var usb = ScarlettUSBControl()
+    @EnvironmentObject private var usb: ScarlettUSBControl
     @State private var phantomChoice: Int?
     @State private var showPhantomConfirm = false
 
@@ -384,11 +384,40 @@ struct ScarlettNetworkWorkspace: View {
 
 struct ScarlettSettingsWorkspace: View {
     @EnvironmentObject private var hardware: ScarlettHardware
+    @State private var pluginMessage = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
             Text("DEVICE SETTINGS")
                 .font(.system(size: 17, weight: .bold))
+            VStack(alignment: .leading, spacing: 9) {
+                Text("STREAM DECK")
+                    .font(.system(size: 12, weight: .bold))
+                Text("Use Stream Deck keys and dials for faders, mutes, sound pads, saved scenes and routing.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Button {
+                    let plugin = Bundle.main.resourceURL?
+                        .appendingPathComponent("Scarlett-Mixer.streamDeckPlugin")
+                    if let plugin, FileManager.default.fileExists(atPath: plugin.path) {
+                        NSWorkspace.shared.open(plugin)
+                        pluginMessage = "Opening the Stream Deck plugin installer."
+                    } else {
+                        pluginMessage = "Plugin unavailable. Install it from the release."
+                    }
+                } label: {
+                    Label("Install Stream Deck Plugin", systemImage: "square.grid.3x3")
+                }
+                .buttonStyle(.borderedProminent)
+                if !pluginMessage.isEmpty {
+                    Text(pluginMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(15)
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+            Divider()
             if let device = hardware.selectedDevice {
                 LabeledContent("Name", value: device.name)
                 LabeledContent("USB product", value: String(format: "0x%04X", device.productID))
@@ -504,9 +533,9 @@ struct ScarlettDevicesWorkspace: View {
                 }
                 Spacer()
                 Button {
-                    endpoints.prepareAll(busNames)
+                    endpoints.openAudioSetup()
                 } label: {
-                    Label("Install All", systemImage: "square.and.arrow.down")
+                    Label("Manage Audio Devices", systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!endpoints.building.isEmpty)
@@ -569,7 +598,7 @@ struct ScarlettDevicesWorkspace: View {
                 Text("Your Scarlett remains the physical USB device. The named stereo devices are macOS audio endpoints. The C++ audio bridge mixes their signals into the Scarlett's hardware outputs, and the native USB controller manages supported Scarlett hardware settings.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                Text("An administrator must approve driver installation. A restart may be required to activate new audio devices. Installing or removing drivers can interrupt active recording and calls.")
+                Text("Choose only the buses you need in the installer. macOS will request administrator approval once. Unselected buses will not be installed. Reboot if Core Audio does not load the devices. Setup can interrupt ongoing recordings or calls.")
                     .font(.system(size: 11))
                     .foregroundStyle(.orange)
             }

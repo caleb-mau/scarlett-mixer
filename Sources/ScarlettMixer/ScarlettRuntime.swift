@@ -10,26 +10,27 @@ final class ScarlettRuntime: ObservableObject {
 
     func start(router: RouterManager, mixer: StudioModel,
                hardware: ScarlettHardware, endpoints: ScarlettEndpoints,
-               bridge: ScarlettBusBridge) {
+               bridge: ScarlettBusBridge, usb: ScarlettUSBControl) {
         guard timer == nil else { return }
         mixer.startController(router: router)
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
             Task { @MainActor in
                 self.tick(router: router, mixer: mixer,
-                          hardware: hardware, endpoints: endpoints, bridge: bridge)
+                          hardware: hardware, endpoints: endpoints, bridge: bridge, usb: usb)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             self.tick(router: router, mixer: mixer,
-                      hardware: hardware, endpoints: endpoints, bridge: bridge)
+                      hardware: hardware, endpoints: endpoints, bridge: bridge, usb: usb)
         }
     }
 
     private func tick(router: RouterManager, mixer: StudioModel,
                       hardware: ScarlettHardware, endpoints: ScarlettEndpoints,
-                      bridge: ScarlettBusBridge) {
+                      bridge: ScarlettBusBridge, usb: ScarlettUSBControl) {
         let connectedBefore = hardware.isConnected
         hardware.refresh()
+        usb.refresh(hardware.selectedDevice)
         endpoints.refresh()
         mixer.updateBuses(endpoints.available, router: router)
         mixer.useScarlett(hardware.physicalUID, router: router)

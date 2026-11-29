@@ -88,3 +88,19 @@ The UI and native bridge are our own code. Per-app process routing adapts the MI
 The Scarlett2 hardware command format comes from the Linux kernel driver (sound/usb/mixer_scarlett2.c). See USBControl/PROTOCOL.md for commands and hardware testing details.
 
 Unofficial project, not affiliated with or endorsed by Focusrite.
+
+## Easy installation, fewer audio devices
+
+The recommended download is Scarlett-Mixer-Setup.pkg. It installs the native app and the Scarlett buses you choose through the normal macOS Installer, requiring administrator authorization only once for that installation. The choice screen defaults to Game, Chat and Mic. Music, Browser, System and Sounds are optional. Another choice safely removes legacy generic Scarlett Mixer alpha drivers after validating their original bundle ID and brand. Other manufacturers' audio devices are never touched.
+
+Once the app is installed, Audio Devices > Manage Audio Devices opens a bundled installer to modify the built-in bus selection. The installer does not require Xcode or executing shell commands. Additional custom-named buses currently use a per-device installer: a single dynamically configurable HAL driver is not implemented yet, so arbitrary new names cannot be created without macOS system authorization.
+
+The Scarlett USB hardware continues to appear as its real Core Audio input/output device. It cannot be safely hidden from all macOS applications without interfering with physical playback and recording. Only the optional virtual Scarlett Mixer buses should be installed as needed.
+
+## Persistent USB control
+
+The Solo 4th Gen USB control client now runs in a persistent helper process. It claims the vendor control interface once, exchanges updates through stdin/stdout, and does not reopen the device during normal refreshes. A missing/disconnected Scarlett triggers a delayed reconnection attempt, not a new USB handshake on each UI refresh.
+
+## Native Stream Deck plugin
+
+The Scarlett Mixer Stream Deck plugin is built using Elgato SDK v3. It includes volume buttons and encoders, mute, sound pads, scene recall and routing actions, with status feedback. The app bundles the plugin, and the Settings panel has an Install Stream Deck Plugin action. A standalone .streamDeckPlugin package is also available in the release. Stream Deck software 7.1 or newer is required. Physical key/encoder integration awaits testing with Stream Deck installed.

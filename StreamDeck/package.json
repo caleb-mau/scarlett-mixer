@@ -1,0 +1,27 @@
+{
+  "name": "scarlett-mixer-streamdeck",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "rollup -c",
+    "validate": "streamdeck validate com.calebmau.scarlettmixer.sdPlugin",
+    "pack": "streamdeck pack com.calebmau.scarlettmixer.sdPlugin",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.6"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.5",
+    "@rollup/plugin-commonjs": "^29.0.3",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-typescript": "^12.1.4",
+    "rollup": "^4.52.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
