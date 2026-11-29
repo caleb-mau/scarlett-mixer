@@ -14,7 +14,7 @@ mkdir -p "$COMPONENTS" "$STAGE/AppRoot/Applications" "$STAGE/LegacyScripts"
 cp -R "$BASE/build/Scarlett Mixer.app" "$STAGE/AppRoot/Applications/Scarlett Mixer.app"
 pkgbuild --root "$STAGE/AppRoot" --install-location / \
   --identifier com.calebmau.scarlettmixer.setup.application \
-  --version 0.3.2 "$COMPONENTS/application.pkg" >/dev/null
+  --version 0.3.3 "$COMPONENTS/application.pkg" >/dev/null
 
 # Remove only the old 0.1.x blackhole-named drivers from Scarlett Mixer.
 # Never remove unrelated drivers or the newer '(Scarlett)' named drivers.
@@ -38,7 +38,7 @@ POST
 chmod 755 "$STAGE/LegacyScripts/postinstall"
 pkgbuild --nopayload --scripts "$STAGE/LegacyScripts" \
   --identifier com.calebmau.scarlettmixer.setup.legacy \
-  --version 0.3.2 "$COMPONENTS/legacy.pkg" >/dev/null
+  --version 0.3.3 "$COMPONENTS/legacy.pkg" >/dev/null
 
 for name in Game Chat Mic Music Browser System Sounds; do
   bash "$BASE/VirtualDevices/build-device.sh" "$name" > "$STAGE/build-$name.log"
@@ -48,7 +48,7 @@ for name in Game Chat Mic Music Browser System Sounds; do
   lower="$(echo "$name" | tr '[:upper:]' '[:lower:]')"
   pkgbuild --root "$STAGE/Root-$name" --install-location / \
     --identifier "com.calebmau.scarlettmixer.setup.bus.$lower" \
-    --version 0.3.2 "$COMPONENTS/bus-$lower.pkg" >/dev/null
+    --version 0.3.3 "$COMPONENTS/bus-$lower.pkg" >/dev/null
 done
 
 python3 - "$STAGE/distribution.xml" <<'PY'
@@ -81,16 +81,22 @@ for key,label,default in items:
   desc=escape("Make (Scarlett) "+label+" selectable in other apps, including OBS.")
   lines.append('<choice id="bus-'+key+'" title="(Scarlett) '+label+'" start_selected="'+selected+'" description="'+desc+'"><pkg-ref id="com.calebmau.scarlettmixer.setup.bus.'+key+'"/></choice>')
 lines += [
-'<pkg-ref id="com.calebmau.scarlettmixer.setup.application" version="0.3.2">application.pkg</pkg-ref>',
-'<pkg-ref id="com.calebmau.scarlettmixer.setup.legacy" version="0.3.2">legacy.pkg</pkg-ref>'
+'<pkg-ref id="com.calebmau.scarlettmixer.setup.application" version="0.3.3">application.pkg</pkg-ref>',
+'<pkg-ref id="com.calebmau.scarlettmixer.setup.legacy" version="0.3.3">legacy.pkg</pkg-ref>'
 ]
 for key,_,_ in items:
-  lines.append('<pkg-ref id="com.calebmau.scarlettmixer.setup.bus.'+key+'" version="0.3.2">bus-'+key+'.pkg</pkg-ref>')
+  lines.append('<pkg-ref id="com.calebmau.scarlettmixer.setup.bus.'+key+'" version="0.3.3">bus-'+key+'.pkg</pkg-ref>')
 lines.append('</installer-gui-script>')
 p.write_text('\n'.join(lines)+'\n')
 PY
-productbuild --distribution "$STAGE/distribution.xml" \
-  --package-path "$COMPONENTS" "$OUT" >/dev/null
+INSTALLER_IDENTITY="$(printenv SCARLETT_INSTALLER_IDENTITY || true)"
+if [[ -n "$INSTALLER_IDENTITY" ]]; then
+  productbuild --distribution "$STAGE/distribution.xml" \
+    --package-path "$COMPONENTS" --sign "$INSTALLER_IDENTITY" "$OUT" >/dev/null
+else
+  productbuild --distribution "$STAGE/distribution.xml" \
+    --package-path "$COMPONENTS" "$OUT" >/dev/null
+fi
 # Also offer the same optional buses as a standalone manager from within
 # the app. This does NOT include the app or require a developer toolchain.
 python3 - "$STAGE/distribution.xml" "$STAGE/buses-distribution.xml" <<'PYCHOICES'
@@ -103,7 +109,13 @@ s='\n'.join(line for line in s.splitlines()
    and not line.startswith('<pkg-ref id="com.calebmau.scarlettmixer.setup.application"'))
 Path(sys.argv[2]).write_text(s+'\n')
 PYCHOICES
-productbuild --distribution "$STAGE/buses-distribution.xml" \
-  --package-path "$COMPONENTS" "$BASE/build/Scarlett-Buses-Choices.pkg" >/dev/null
+if [[ -n "$INSTALLER_IDENTITY" ]]; then
+  productbuild --distribution "$STAGE/buses-distribution.xml" \
+    --package-path "$COMPONENTS" --sign "$INSTALLER_IDENTITY" \
+    "$BASE/build/Scarlett-Buses-Choices.pkg" >/dev/null
+else
+  productbuild --distribution "$STAGE/buses-distribution.xml" \
+    --package-path "$COMPONENTS" "$BASE/build/Scarlett-Buses-Choices.pkg" >/dev/null
+fi
 echo "BUSES_CHOICES_READY=$BASE/build/Scarlett-Buses-Choices.pkg"
 echo "SETUP_READY=$OUT"

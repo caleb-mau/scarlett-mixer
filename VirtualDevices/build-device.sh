@@ -67,7 +67,12 @@ for t in data['CFPlugInTypes']:
 data['CFBundleName']='ScarlettAudioBus'
 path.write_bytes(plistlib.dumps(data,fmt=plistlib.FMT_XML))
 PYPLIST
-codesign --force --deep --sign - "$DEST/$KEY.driver"
+SIGN_IDENTITY="$(printenv SCARLETT_CODESIGN_IDENTITY || true)"
+if [[ -n "$SIGN_IDENTITY" ]]; then
+  codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$DEST/$KEY.driver"
+else
+  codesign --force --sign - "$DEST/$KEY.driver"
+fi
 codesign --verify --deep "$DEST/$KEY.driver"
 echo "DISPLAY=$DISPLAY"
 echo "DRIVER=$DEST/$KEY.driver"

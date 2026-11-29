@@ -104,3 +104,11 @@ The Solo 4th Gen USB control client now runs in a persistent helper process. It 
 ## Native Stream Deck plugin
 
 The Scarlett Mixer Stream Deck plugin is built using Elgato SDK v3. It includes volume buttons and encoders, mute, sound pads, scene recall and routing actions, with status feedback. The app bundles the plugin, and the Settings panel has an Install Stream Deck Plugin action. A standalone .streamDeckPlugin package is also available in the release. Stream Deck software 7.1 or newer is required. Physical key/encoder integration awaits testing with Stream Deck installed.
+
+## Installable macOS DMG (v0.3.3)
+
+A distributable signed disk image is built and available in the GitHub releases. Open Scarlett-Mixer-macOS-arm64.dmg, then open the recommended package inside to select the audio devices you need. Alternatively, drag the app to Applications and manage audio devices from the app later. The same DMG includes the Stream Deck plugin and a quick-start guide.
+
+The application, USB helpers and DMG use Caleb Media Studio LLC's Apple Developer ID Application signature with hardened runtime and Apple timestamp. The pkg installer remains unsigned because a separate Developer ID Installer certificate is not installed. The release has not been notarized and Mac Gatekeeper may request manual approval. No System Integrity Protection changes are recommended.
+
+Packaging scripts in the Packaging folder can reproduce the app bundle, optional-driver installer, signed disk image, Stream Deck package and SHA-256 manifests.

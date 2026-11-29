@@ -43,6 +43,11 @@ jobs:
           bash Packaging/build-installer.sh
           bash Packaging/build-app.sh
           bash Packaging/build-installer.sh
+          bash Packaging/build-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scarlett-Mixer-DMG
+          path: build/Scarlett-Mixer-macOS-arm64.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: Scarlett-StreamDeck-Plugin

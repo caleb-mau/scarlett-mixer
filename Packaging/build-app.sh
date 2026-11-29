@@ -11,6 +11,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses" \
          "$APP/Contents/Helpers" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/ScarlettMixer"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
+cp Packaging/Resources/ScarlettMixer.icns "$APP/Contents/Resources/ScarlettMixer.icns"
 cp LICENSE-ROUTING-CORE "$APP/Contents/Resources/Licenses/SoundRouter-MIT.txt"
 cp Licenses/libusb-LGPL-2.1.txt "$APP/Contents/Resources/Licenses/libusb-LGPL-2.1.txt"
 cp build/scarlett2_probe "$APP/Contents/Helpers/scarlett2_probe"
@@ -40,12 +41,22 @@ test -n "$ORIGINAL_LOAD"
 install_name_tool -change "$ORIGINAL_LOAD" \
     "@executable_path/../Frameworks/libusb-1.0.dylib" \
     "$APP/Contents/Helpers/scarlett2_probe"
-codesign --force --sign "-" "$APP/Contents/Frameworks/libusb-1.0.dylib"
-codesign --force --sign "-" "$APP/Contents/Helpers/scarlett2_probe"
-codesign --force --sign "-" "$APP/Contents/Helpers/scarlett-bridge"
+# In CI, ad-hoc sign. For the published app, sign all nested components
+# and the app with Developer ID, hardened runtime, and an Apple timestamp.
+SIGN_IDENTITY="$(printenv SCARLETT_CODESIGN_IDENTITY || true)"
+sign_one() {
+  if [[ -n "$SIGN_IDENTITY" ]]; then
+    codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$1"
+  else
+    codesign --force --sign - "$1"
+  fi
+}
+sign_one "$APP/Contents/Frameworks/libusb-1.0.dylib"
+sign_one "$APP/Contents/Helpers/scarlett2_probe"
+sign_one "$APP/Contents/Helpers/scarlett-bridge"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-codesign --force --sign "-" "$APP"
-codesign --verify --strict --verbose=2 "$APP"
+sign_one "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "build/Scarlett-Mixer-macOS-arm64.zip"
 echo "APP_READY=$APP"
 echo "ZIP_READY=$PWD/build/Scarlett-Mixer-macOS-arm64.zip"

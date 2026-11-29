@@ -1,15 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleName</key><string>Scarlett Mixer</string>
-<key>CFBundleDisplayName</key><string>Scarlett Mixer</string>
-<key>CFBundleExecutable</key><string>ScarlettMixer</string>
-<key>CFBundleIdentifier</key><string>com.calebmau.scarlettmixer</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>0.3.2</string>
-<key>LSMinimumSystemVersion</key><string>15.0</string>
-<key>NSHighResolutionCapable</key><true/>
-<key>NSAudioCaptureUsageDescription</key><string>Scarlett Mixer needs system audio recording permission to route and adjust sound from applications.</string>
-<key>NSMicrophoneUsageDescription</key><string>Scarlett Mixer uses microphone access only for optional audio monitoring.</string>
-</dict></plist>
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Scarlett Mixer</string>
+	<key>CFBundleDisplayName</key>
+	<string>Scarlett Mixer</string>
+	<key>CFBundleExecutable</key>
+	<string>ScarlettMixer</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.calebmau.scarlettmixer</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.3.3</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Scarlett Mixer needs system audio recording permission to route and adjust sound from applications.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Scarlett Mixer uses microphone access only for optional audio monitoring.</string>
+	<key>CFBundleIconFile</key>
+	<string>ScarlettMixer</string>
+</dict>
+</plist>
