@@ -9,6 +9,18 @@ struct SoundPad: Identifiable, Codable {
     var filePath: String?
 }
 
+struct StudioScene: Identifiable, Codable, Hashable {
+    let id: UUID
+    var name: String
+    var createdAt: Date
+    var groups: [String]
+    var assignments: [String: String]
+    var groupLevels: [String: Double]
+    var appLevels: [String: Double]
+    var muted: Set<String>
+    var groupOutputs: [String: String]
+}
+
 private struct SimpleMixerSettings: Codable {
     var groups: [String]
     var assignments: [String: String]
@@ -16,6 +28,8 @@ private struct SimpleMixerSettings: Codable {
     var appLevels: [String: Double]
     var muted: Set<String>
     var pads: [SoundPad]
+    // Backwards-compatible with settings saved by the original basic mixer.
+    var groupOutputs: [String: String]?
 }
 
 /// Device selection and Core Audio HAL driver management are intentionally absent.
@@ -37,6 +51,10 @@ final class StudioModel: ObservableObject {
     ]
     @Published var selectedPadForImport: Int?
     @Published var message = "Ready"
+    @Published private(set) var scenes: [StudioScene] = []
+    @Published private(set) var groupOutputs: [String: String] = [:]
+    @Published private(set) var selectedScarlettUID: String?
+    @Published private(set) var availableBusUIDs: [String: String] = [:]
 
     private var playing: [NSSound] = []
     private var processedApps: Set<String> = []
@@ -48,6 +66,9 @@ final class StudioModel: ObservableObject {
     }
     private static var settingsURL: URL {
         supportFolder.appendingPathComponent("simple-mixer.json")
+    }
+    private static var scenesURL: URL {
+        supportFolder.appendingPathComponent("scenes.json")
     }
     static var routeURL: URL {
         supportFolder.appendingPathComponent("simple-router.json")
@@ -64,6 +85,11 @@ final class StudioModel: ObservableObject {
             appLevels = s.appLevels
             muted = s.muted
             pads = s.pads
+            groupOutputs = s.groupOutputs ?? [:]
+        }
+        if let saved = try? Data(contentsOf: Self.scenesURL),
+           let restored = try? JSONDecoder().decode([StudioScene].self, from: saved) {
+            scenes = restored
         }
     }
 
@@ -72,6 +98,47 @@ final class StudioModel: ObservableObject {
     func level(for group: String) -> Double { groupLevels[group] ?? 1 }
     func appLevel(for key: String) -> Double { appLevels[key] ?? 1 }
     func isMuted(_ group: String) -> Bool { muted.contains(group) }
+
+    func output(for group: String) -> String {
+        let destination = groupOutputs[group] ?? "system"
+        return ["system", "scarlett", "bus"].contains(destination)
+            ? destination : "system"
+    }
+
+    /// The hardware output destination may change without altering the
+    /// system-wide macOS default playback device.
+    func useScarlett(_ uid: String?, router: RouterManager) {
+        guard selectedScarlettUID != uid else { return }
+        selectedScarlettUID = uid
+        for app in router.apps { apply(app.key, router: router) }
+    }
+
+    func updateBuses(_ endpoints: [String: String], router: RouterManager) {
+        guard availableBusUIDs != endpoints else { return }
+        availableBusUIDs = endpoints
+        for app in router.apps where output(for: group(for: app.key)) == "bus" {
+            apply(app.key, router: router)
+        }
+    }
+
+    func setOutput(_ destination: String, for group: String, router: RouterManager) {
+        guard ["system", "scarlett", "bus"].contains(destination),
+              groups.contains(group), group != "Sounds" else { return }
+        if destination == "scarlett" && selectedScarlettUID == nil {
+            message = "Connect a Scarlett before routing directly to its output."
+            return
+        }
+        if destination == "bus" && availableBusUIDs[group] == nil {
+            message = "Install the (Scarlett) " + group + " audio device first."
+            return
+        }
+        groupOutputs[group] = destination
+        applyGroup(group, router: router)
+        persist()
+        message = group + " routed to " +
+            (destination == "bus" ? "(Scarlett) " + group :
+             destination == "scarlett" ? "Scarlett outputs 1-2" : "macOS default output")
+    }
 
     func addGroup(_ rawName: String) {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -89,6 +156,7 @@ final class StudioModel: ObservableObject {
         guard !Self.defaults.contains(name) else { return }
         groups.removeAll { $0 == name }
         groupLevels.removeValue(forKey: name)
+        groupOutputs.removeValue(forKey: name)
         muted.remove(name)
         for (key, value) in assignments where value == name {
             assignments[key] = "System"
@@ -156,16 +224,28 @@ final class StudioModel: ObservableObject {
 
     private func apply(_ key: String, router: RouterManager) {
         let groupName = group(for: key)
-        let gain = isMuted(groupName) ? 0 : level(for: groupName) * appLevel(for: key)
+        let destination = output(for: groupName)
+        // A named bus is attenuated by the bridge, not twice by its process tap.
+        let gain = isMuted(groupName) && destination != "bus" ? 0 :
+            (destination == "bus" ? 1 : level(for: groupName)) * appLevel(for: key)
+        let target: String?
+        switch destination {
+        case "bus":
+            target = availableBusUIDs[groupName]
+        case "scarlett":
+            target = selectedScarlettUID
+        default:
+            target = nil
+        }
 
-        if gain >= 0.9999 {
+        if gain >= 0.9999 && target == nil {
             router.reset(key: key)
             return
         }
 
-        // Do not change the user's system default playback device or create
-        // named HAL drivers. Route this process through the current output.
-        router.setOutputDevice(nil, forKey: key)
+        // This is an actual app-to-hardware route via Core Audio process taps.
+        // It does not create a persistent virtual driver or change the Mac default.
+        router.setOutputDevice(target, forKey: key)
         router.setVolume(Float(gain), forKey: key)
         router.setMuted(gain == 0, forKey: key)
     }
@@ -204,6 +284,47 @@ final class StudioModel: ObservableObject {
         if !sound.play() { message = "Sound playback failed." }
     }
 
+    func saveScene(named rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty && name.count <= 64 else {
+            message = "Enter a scene name up to 64 characters."
+            return
+        }
+        let scene = StudioScene(
+            id: UUID(), name: name, createdAt: Date(), groups: groups,
+            assignments: assignments, groupLevels: groupLevels,
+            appLevels: appLevels, muted: muted, groupOutputs: groupOutputs
+        )
+        scenes.insert(scene, at: 0)
+        persistScenes()
+        message = "Saved scene: " + name
+    }
+
+    func loadScene(_ id: UUID, router: RouterManager) {
+        guard let scene = scenes.first(where: { $0.id == id }) else { return }
+        groups = scene.groups
+        assignments = scene.assignments
+        groupLevels = scene.groupLevels
+        appLevels = scene.appLevels
+        muted = scene.muted
+        groupOutputs = scene.groupOutputs
+        for app in router.apps { apply(app.key, router: router) }
+        persist()
+        message = "Loaded scene: " + scene.name
+    }
+
+    func deleteScene(_ id: UUID) {
+        guard let scene = scenes.first(where: { $0.id == id }) else { return }
+        scenes.removeAll { $0.id == id }
+        persistScenes()
+        message = "Deleted scene: " + scene.name
+    }
+
+    private func persistScenes() {
+        guard let data = try? JSONEncoder().encode(scenes) else { return }
+        try? data.write(to: Self.scenesURL, options: .atomic)
+    }
+
     func resetMix(router: RouterManager) {
         groupLevels = [:]
         appLevels = [:]
@@ -227,7 +348,8 @@ final class StudioModel: ObservableObject {
     private func persist() {
         let s = SimpleMixerSettings(groups: groups, assignments: assignments,
                                     groupLevels: groupLevels, appLevels: appLevels,
-                                    muted: muted, pads: pads)
+                                    muted: muted, pads: pads,
+                                    groupOutputs: groupOutputs)
         if let data = try? JSONEncoder().encode(s) {
             try? data.write(to: Self.settingsURL, options: .atomic)
         }

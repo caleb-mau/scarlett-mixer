@@ -2,13 +2,39 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product ScarlettMixer
+bash USBControl/build-probe.sh
+bash Bridge/build.sh
 BIN="$(swift build -c release --show-bin-path)/ScarlettMixer"
 APP="$PWD/build/Scarlett Mixer.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses" \
+         "$APP/Contents/Helpers" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/ScarlettMixer"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 cp LICENSE-ROUTING-CORE "$APP/Contents/Resources/Licenses/SoundRouter-MIT.txt"
+cp Licenses/libusb-LGPL-2.1.txt "$APP/Contents/Resources/Licenses/libusb-LGPL-2.1.txt"
+cp build/scarlett2_probe "$APP/Contents/Helpers/scarlett2_probe"
+cp build/scarlett-bridge "$APP/Contents/Helpers/scarlett-bridge"
+cp Licenses/BlackHole-GPL3-LICENSE.txt "$APP/Contents/Resources/Licenses/BlackHole-GPL3.txt"
+TOOLS_STAGE="$PWD/build/DeviceToolsStage"
+rm -rf "$TOOLS_STAGE"
+mkdir -p "$TOOLS_STAGE/ThirdParty"
+cp -R VirtualDevices "$TOOLS_STAGE/VirtualDevices"
+tar -xzf Licenses/BlackHole-source.tar.gz -C "$TOOLS_STAGE/ThirdParty"
+tar -czf "$APP/Contents/Resources/ScarlettDeviceTools.tar.gz" \
+    -C "$TOOLS_STAGE" VirtualDevices ThirdParty
+
+LIBUSB_PATH="$(pkg-config --variable=libdir libusb-1.0)/libusb-1.0.0.dylib"
+test -f "$LIBUSB_PATH"
+cp "$LIBUSB_PATH" "$APP/Contents/Frameworks/libusb-1.0.dylib"
+ORIGINAL_LOAD="$(otool -L "$APP/Contents/Helpers/scarlett2_probe" | awk '/libusb-1.0/ {print $1; exit}')"
+test -n "$ORIGINAL_LOAD"
+install_name_tool -change "$ORIGINAL_LOAD" \
+    "@executable_path/../Frameworks/libusb-1.0.dylib" \
+    "$APP/Contents/Helpers/scarlett2_probe"
+codesign --force --sign "-" "$APP/Contents/Frameworks/libusb-1.0.dylib"
+codesign --force --sign "-" "$APP/Contents/Helpers/scarlett2_probe"
+codesign --force --sign "-" "$APP/Contents/Helpers/scarlett-bridge"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 codesign --force --sign "-" "$APP"
 codesign --verify --strict --verbose=2 "$APP"

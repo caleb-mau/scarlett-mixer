@@ -77,6 +77,27 @@ final class LocalControl {
                 return (200, "Set \(name) mute \(value)")
             }
         }
+        if path.count == 2, path[0] == "route",
+           let group = studio.appGroups.first(where: { $0.lowercased() == path[1] }),
+           let target = url.queryItems?.first(where: { $0.name == "destination" })?.value,
+           ["system", "scarlett", "bus"].contains(target) {
+            studio.setOutput(target, for: group, router: router)
+            return studio.output(for: group) == target
+                ? (200, "Routed \(group) to \(target)")
+                : (409, "Scarlett is unavailable")
+        }
+        if path.count == 2, path[0] == "scene" {
+            let name = url.queryItems?.first(where: { $0.name == "name" })?.value
+            let scene = studio.scenes.first(where: { $0.id.uuidString == path[1] })
+                ?? studio.scenes.first(where: {
+                    name != nil && $0.name.caseInsensitiveCompare(name!) == .orderedSame
+                })
+            if let scene {
+                studio.loadScene(scene.id, router: router)
+                return (200, "Loaded scene \(scene.name)")
+            }
+            return (404, "Scene not found")
+        }
         if path.count == 2, path[0] == "pad",
            let index = Int(path[1]), studio.pads.indices.contains(index) {
             studio.playSound(index)

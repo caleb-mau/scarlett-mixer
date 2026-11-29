@@ -21,32 +21,50 @@ struct ScarlettMixerApp: App {
     @StateObject private var router = RouterManager(storeURL: StudioModel.routeURL)
     @StateObject private var mixer = StudioModel()
     @StateObject private var hardware = ScarlettHardware()
+    @StateObject private var endpoints = ScarlettEndpoints()
+    @StateObject private var bridge = ScarlettBusBridge()
+    @StateObject private var runtime = ScarlettRuntime()
 
     var body: some Scene {
-        WindowGroup {
+        Window("Scarlett Mixer", id: "main") {
             MixerWindow()
                 .environmentObject(router)
                 .environmentObject(mixer)
                 .environmentObject(hardware)
-                .frame(minWidth: 870, minHeight: 680)
+                .environmentObject(endpoints)
+                .environmentObject(bridge)
+                .frame(minWidth: 960, minHeight: 700)
                 .preferredColorScheme(.dark)
-                .task {
-                    hardware.refresh()
-                    mixer.restore(router: router)
-                    mixer.startController(router: router)
-                }
-                .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-                    let wasConnected = hardware.isConnected
-                    hardware.refresh()
-                    if wasConnected && !hardware.isConnected { mixer.disconnect(router: router) }
-                    if !wasConnected && hardware.isConnected { mixer.restore(router: router) }
-                }
-                .onReceive(router.$apps) { apps in
-                    mixer.refreshKnownApps(apps, router: router)
+                .onAppear {
+                    runtime.start(router: router, mixer: mixer,
+                                  hardware: hardware, endpoints: endpoints,
+                                  bridge: bridge)
                 }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1150, height: 810)
+    }
+}
+
+private enum StudioPage: String, CaseIterable {
+    case inputs = "Inputs"
+    case mixer = "Mixer"
+    case routing = "Routing"
+    case devices = "Audio Devices"
+    case scenes = "Scenes"
+    case network = "Network"
+    case settings = "Settings"
+
+    var icon: String {
+        switch self {
+        case .inputs: "waveform.path"
+        case .mixer: "slider.vertical.3"
+        case .routing: "point.3.connected.trianglepath.dotted"
+        case .devices: "speaker.wave.2"
+        case .scenes: "square.stack.3d.up"
+        case .network: "network"
+        case .settings: "gearshape"
+        }
     }
 }
 
@@ -58,6 +76,7 @@ private struct MixerWindow: View {
     @State private var showNewGroup = false
     @State private var newGroupName = ""
     @State private var appSearch = ""
+    @State private var page: StudioPage = .mixer
 
     private var filteredApps: [RoutedApp] {
         router.apps.filter {
@@ -67,29 +86,51 @@ private struct MixerWindow: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    HStack {
-                        sectionTitle("YOUR MIXER", detail: "Adjust each sound independently.")
-                        Spacer()
-                        Button {
-                            showNewGroup = true
-                        } label: {
-                            Label("Add Mix", systemImage: "plus")
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 169)
+            Rectangle()
+                .fill(Palette.line)
+                .frame(width: 1)
+            VStack(spacing: 0) {
+                topBar
+                ScrollView {
+                    switch page {
+                    case .inputs:
+                        ScarlettInputWorkspace()
+                    case .mixer:
+                        VStack(alignment: .leading, spacing: 24) {
+                            HStack {
+                                sectionTitle("YOUR MIXER", detail: "Adjust each sound independently.")
+                                Spacer()
+                                Button {
+                                    showNewGroup = true
+                                } label: {
+                                    Label("Add Mix", systemImage: "plus")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(Palette.scarlett)
+                            }
+                            channelStrips
+                            appsSection
+                            soundboard
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Palette.scarlett)
+                        .padding(26)
+                    case .routing:
+                        RoutingWorkspace()
+                    case .devices:
+                        ScarlettDevicesWorkspace()
+                    case .scenes:
+                        ScarlettScenesWorkspace()
+                    case .network:
+                        ScarlettNetworkWorkspace()
+                    case .settings:
+                        ScarlettSettingsWorkspace()
                     }
-                    channelStrips
-                    appsSection
-                    soundboard
                 }
-                .padding(26)
+                .scrollIndicators(.visible)
+                footer
             }
-            .scrollIndicators(.visible)
-            footer
         }
         .background(Palette.bg)
         .tint(Palette.scarlett)
@@ -113,6 +154,87 @@ private struct MixerWindow: View {
                 mixer.importSound(url, index: index)
             }
         }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("SCARLETT")
+                .font(.system(size: 11, weight: .heavy))
+                .tracking(2)
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 12)
+                .padding(.top, 20)
+
+            if hardware.devices.count > 1 {
+                Menu {
+                    ForEach(hardware.devices, id: \.id) { device in
+                        Button(device.name) {
+                            hardware.select(device)
+                            mixer.useScarlett(device.audioUID, router: router)
+                        }
+                    }
+                } label: {
+                    devicePill
+                }
+                .menuStyle(.borderlessButton)
+            } else {
+                devicePill
+            }
+
+            Rectangle().fill(Palette.line).frame(height: 1)
+                .padding(.vertical, 9)
+
+            ForEach(StudioPage.allCases, id: \.rawValue) { candidate in
+                Button {
+                    page = candidate
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: candidate.icon)
+                            .font(.system(size: 14))
+                            .frame(width: 20)
+                        Text(candidate.rawValue)
+                            .font(.system(size: 12, weight: page == candidate ? .semibold : .regular))
+                        Spacer()
+                    }
+                    .foregroundStyle(page == candidate ? .white : Palette.muted)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 11)
+                    .background(page == candidate ? Color.white.opacity(0.09) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+            Text("SCARLETT MIXER")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 12)
+            Text("v0.3 • macOS")
+                .font(.system(size: 10))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 21)
+        }
+        .padding(.horizontal, 9)
+        .background(Palette.panel.opacity(0.65))
+    }
+
+    private var devicePill: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(hardware.deviceName)
+                .font(.system(size: 11, weight: .bold))
+                .lineLimit(2)
+            HStack(spacing: 5) {
+                Circle().fill(hardware.isConnected ? Color.green : Palette.scarlett)
+                    .frame(width: 6, height: 6)
+                Text(hardware.sampleRateDescription)
+                    .font(.system(size: 10))
+            }
+            .foregroundStyle(Palette.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var topBar: some View {
@@ -156,13 +278,8 @@ private struct MixerWindow: View {
                 Button("Refresh Apps") { router.refresh() }
                 Button("Reset All Levels") { mixer.resetMix(router: router) }
                 Divider()
-                Button("Open Focusrite Hardware Settings") {
-                    if let url = NSWorkspace.shared.urlForApplication(
-                        withBundleIdentifier: "com.focusrite.control") {
-                        NSWorkspace.shared.open(url)
-                    } else {
-                        mixer.message = "Focusrite Control 2 is not installed."
-                    }
+                Button("Audio Devices") {
+                    page = .devices
                 }
             } label: {
                 Image(systemName: "ellipsis")

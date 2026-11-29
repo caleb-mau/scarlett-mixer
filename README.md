@@ -1,68 +1,90 @@
 # Scarlett Mixer
 
-A native macOS mixer for the Focusrite Scarlett Solo 4th Generation.
+A native macOS audio workstation built around Focusrite Scarlett hardware. Independent of the manufacturer's control application. Mix, monitor, record, and route audio using software-created endpoints that connect to the real Scarlett interface.
 
-## Experience
+## Physical USB Scarlett plus real selectable Mac audio devices
 
-Plug in your Scarlett and open the app. It identifies the real USB signature automatically: Focusrite vendor ID 0x1235 and Solo fourth-generation product ID 0x8218.
+The Scarlett is the physical USB audio interface. The mixer discovers connected Scarlett hardware and determines whether the product uses Scarlett2, FCP, legacy, or standard USB Audio control paths.
 
-There is no device selection, virtual output list, routing wizard, or driver installation. The app uses the macOS audio output already selected by the user. It does not change that default.
+The app can create a genuine macOS Core Audio stereo input/output device for every mix. Device names look like:
 
-Six starter mixes are available: Game, Chat, Music, Browser, System and Sounds. Add a mix with one click and assign any detected app from the app list. Each mix has one fader and mute switch. Each app also has a simple independent volume slider.
+- (Scarlett) Game
+- (Scarlett) Chat
+- (Scarlett) Music
+- (Scarlett) Browser
+- (Scarlett) System
+- (Scarlett) Sounds
+- (Scarlett) Mic
+- (Scarlett) My Game
 
-Four sound pads play into the current audio playback path. Local Stream Deck commands can adjust group levels and trigger sounds.
+These named devices are virtual Core Audio endpoints, not new physical USB ports. They appear in macOS device selection and in the audio settings of games, OBS and other applications only after their drivers have been installed and successfully loaded by macOS.
 
-## How it works
+A native C++ audio bridge captures all active named buses and mixes them into the selected Scarlett physical output. The bridge also has a path to route a physical mic into the independently selectable Mic device. The Scarlett Solo 4th Gen XLR microphone is physical input 2.
 
-The real Scarlett is identified by macOS IOKit USB hardware descriptors and matched to its Core Audio device. The native SwiftUI app then adjusts application playback using macOS Core Audio process taps. The Core Audio engine is adapted from the MIT-licensed SoundRouter project. This prevents a named or persistent virtual audio driver from being necessary for basic per-application volume control.
+## Screens
 
-When a group and application are both at 100%, the app restores native macOS passthrough. Lowering a fader activates process-tap processing for that app. macOS may create temporary private aggregate objects under the hood, but there is no new physical output and no persistent, separately named virtual HAL device.
+- Inputs: physical channel meters and native Scarlett2 USB controls when mapped. The Solo 4th Gen supports reading Direct Monitor, Instrument, Air and +48V. Direct Monitor writes have been tested and read back. +48V changes require confirmation.
+- Mixer: named group faders, per-app levels, per-app group selection, soundboard.
+- Routing: choose the default Mac audio device, selected physical Scarlett output, or the named Scarlett bus corresponding to each group.
+- Audio Devices: install one device or all starter devices via macOS Installer, view active and installed status, remove unused devices.
+- Scenes: save and recall software mix levels and routes for uses such as podcasts, gaming and worship services. Never auto-change 48V phantom power when recalling.
+- Network: local Stream Deck control foundation, with network audio streaming still to be implemented.
+- Settings: device USB model identification, protocol type, channel counts and sample rate.
 
-The application does not modify Focusrite firmware, hardware gain, AIR mode, phantom power, or direct monitoring.
+## Installation
 
-## Hardware communication
+Build on macOS with Xcode, Swift 6, libusb and pkg-config:
 
-The official Focusrite Control 2 on the Mac is a native C++ app that includes libusb. Linux Scarlett2 has reverse-engineered Focusrite control protocol support for the fourth-generation Solo. Focusrite's own documentation confirms hardware direct-monitor mixing and a stereo loopback input.
-
-**Hardware detection is implemented. Hardware control writes are not yet implemented.** Sending unverified USB commands could inadvertently change 48 V phantom power, input gain, direct monitoring, or device state. Until the Solo's vendor protocol is verified on its exact firmware, Focusrite Control 2 continues to manage those controls.
-
-The physical XLR microphone is input 2 on Scarlett Solo 4th Gen. The Scarlett exposes a stereo loopback pair in addition to its analogue inputs. The software groups in this app are separate faders, not separate independent hardware stereo outputs.
-
-## Install and build
-
-On macOS 15 or newer, run:
-
+    brew install libusb pkg-config
     bash Packaging/build-app.sh
+    open "build/Scarlett Mixer.app"
 
-Then open the app at:
+Choose Audio Devices and click Install All, or run:
 
-    build/Scarlett Mixer.app
+    bash VirtualDevices/package-device.sh install Game
+    bash VirtualDevices/package-device.sh install MyGame "My Game"
+    bash VirtualDevices/package-set.sh Game Chat Music Browser System Sounds Mic
 
-Grant system audio recording permission when macOS asks to enable application-specific sound processing.
+The resulting package files are in the user's Library/Application Support/ScarlettMixer/DeviceInstallers directory. Installation needs an administrator password and may interrupt audio. A Mac restart can be necessary to activate HAL devices on newer macOS versions. Never disable SIP.
 
-## Stream Deck API
+The compiled app includes the custom driver build tools and their complete source so users can create more named devices from the interface, provided Xcode command line tools are installed.
 
-The app runs a localhost-only HTTP API on 127.0.0.1:17861.
+The C++ bridge checks the physical Scarlett sample rate and currently requires 48 kHz. It does not silently change the hardware sample rate. Other rates require a resampling bridge.
+
+## Supported Scarlett products
+
+The app discovers all USB Scarlett models through IOKit and Core Audio and offers basic routing through the native Mac audio interfaces. Vendor control support depends on the model:
+
+- Scarlett2: the Solo 4th Gen (firmware 2452) is tested. Linux also documents many 2nd/3rd and compact 4th Gen interfaces.
+- FCP: later, larger 4th Gen units need a separate Focusrite Control Protocol client, not Scarlett2 commands.
+- Legacy or class-compliant audio devices: usable as physical Core Audio inputs and outputs even without specialized vendor control access.
+
+Full hardware control for every model is a goal, not completed functionality.
+
+## Stream Deck control
+
+Local-only API on 127.0.0.1:17861. Examples:
 
     GET /health
-    POST /channel/game/volume?value=0.5
+    POST /channel/game/volume?value=0.65
     POST /channel/game/mute?value=1
+    POST /route/game?destination=bus
+    POST /route/chat?destination=scarlett
     POST /pad/0
+    POST /scene/name?name=Sunday%20Service
 
-It does not listen on the LAN. Browser-origin calls are rejected. Stream Deck can invoke the requests from a local script.
+This app does not expose control to the public internet.
 
-## Previous experimental driver cleanup
+## Limitations
 
-The earlier v0.1.x experimental app installed seven persistent BlackHole-derived Core Audio HAL drivers. This edition does not need them and does not install them. Maintenance/remove-previous-drivers.sh verifies their original bundle identifiers and removes only those drivers, with administrator authorization. Audio may pause; reboot if needed. Do not uninstall during an audio recording, stream, or call.
+The new renamed HAL device bundles and installers compile and validate. The actual drivers have not yet been loaded by this Mac, because installation/reloading Core Audio requires administrator approval. Therefore, end-to-end device-to-Scarlett audio capture has not yet been physically validated. Do not describe the whole system as production-ready.
 
-## Licensing
+Independent OBS recording outputs can capture the named buses once installed, but the current bridge plays all named buses through one Scarlett physical stereo pair. Advanced routing to many hardware output pairs, per-destination independent mixes, sample-rate conversion, hardware clock-domain drift control, multi-machine network audio, and Windows virtual audio drivers remain future work.
 
-The audio routing engine is adapted from SoundRouter by Daniel Tien, MIT licensed. See LICENSE-ROUTING-CORE. The UI and hardware USB detector were written specifically for this project. The reused Swift sources have been cleaned of non-English comments and localized strings.
+## Licenses and references
 
-## Status
+The UI and native bridge are our own code. Per-app process routing adapts the MIT-licensed SoundRouter project (LICENSE-ROUTING-CORE). The USB helper links dynamically to LGPL-2.1-or-later libusb (Licenses/libusb-LGPL-2.1.txt). The endpoint drivers are GPL-3.0 software derived from BlackHole, with corresponding source in Licenses/BlackHole-source.tar.gz, required license in Licenses/BlackHole-GPL3-LICENSE.txt, and modified compilation scripts in VirtualDevices/. The downstream driver is independently branded ScarlettAudioBus, not BlackHole.
 
-SwiftUI app builds on Apple Silicon macOS 27 and detects the Focusrite hardware through its USB signature. Hardware control beyond device detection is not yet working. Per-app tap audio performance still needs live listening and latency verification. Windows is not supported yet.
+The Scarlett2 hardware command format comes from the Linux kernel driver (sound/usb/mixer_scarlett2.c). See USBControl/PROTOCOL.md for commands and hardware testing details.
 
-## Windows
-
-A Windows native WASAPI session-mixer backend is planned, without virtual devices. See Platforms/Windows.md. It has not been compiled or tested.
+Unofficial project, not affiliated with or endorsed by Focusrite.

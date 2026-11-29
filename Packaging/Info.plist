@@ -7,7 +7,7 @@
 <key>CFBundleIdentifier</key><string>com.calebmau.scarlettmixer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAudioCaptureUsageDescription</key><string>Scarlett Mixer needs system audio recording permission to route and adjust sound from applications.</string>

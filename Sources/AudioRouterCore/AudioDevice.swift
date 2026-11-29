@@ -80,6 +80,18 @@ public struct AudioDevice: Identifiable, Hashable, Sendable {
 }
 
 public enum AudioDevices {
+    /// Avoid opening every third-party HAL driver's channel properties when
+    /// only one connected hardware family is needed. Some drivers block.
+    public static func named(_ term: String) -> [AudioDevice] {
+        let ids: [AudioObjectID] = (try? AudioObjectID.system.readArray(
+            kAudioHardwarePropertyDevices)) ?? []
+        return ids.compactMap { id in
+            guard let name = try? id.readString(kAudioObjectPropertyName),
+                  name.localizedCaseInsensitiveContains(term) else { return nil }
+            return AudioDevice(id: id)
+        }.filter { !$0.isOurs }
+    }
+
     public static func all() -> [AudioDevice] {
         let ids: [AudioObjectID] = (try? AudioObjectID.system.readArray(kAudioHardwarePropertyDevices)) ?? []
         return ids.compactMap(AudioDevice.init(id:)).filter { !$0.isOurs }

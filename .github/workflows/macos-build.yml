@@ -9,6 +9,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Install hardware controller dependencies
+        run: brew install pkg-config libusb
       - name: Build native mixer
         run: swift build -c release --product ScarlettMixer
       - name: Verify English-only Swift sources
