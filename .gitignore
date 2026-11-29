@@ -1,0 +1,8 @@
+.build/
+build/
+DriverDist/
+.DS_Store
+*.xcuserstate
+*.xcuserdata/
+ThirdParty/BlackHole/
+.swiftpm/

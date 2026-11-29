@@ -1,0 +1,23 @@
+name: macOS Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native Swift mixer
+        run: swift build -c debug --product ScarlettMixer
+      - name: Compile C++20 bridge
+        run: bash Bridge/build.sh
+      - name: Generate stereo virtual devices
+        run: bash Tools/package-virtual-devices.sh Game Chat Music Browser System Effects Mic
+      - name: Package signed local-development app
+        run: bash Packaging/build-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scarlett-Mixer-macOS-arm64
+          path: build/Scarlett-Mixer-macOS-arm64.zip
