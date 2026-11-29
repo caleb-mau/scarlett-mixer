@@ -74,7 +74,10 @@ final class StudioModel: ObservableObject {
         SoundPad(label: "BOING"), SoundPad(label: "ALERT")
     ]
     @Published private(set) var effectsToMic: Double = 0
+    @Published private(set) var levels: [Bus: Double] = [:]
+    @Published private(set) var buildingDevices: Set<Bus> = []
     @Published private(set) var bridgeActive = false
+    private var deviceBuilders: [Bus: Process] = [:]
     @Published var status = "No app routing is active until you enable a source."
     private var bridge: Process?
     private var localControl: LocalControl?
@@ -120,17 +123,63 @@ final class StudioModel: ObservableObject {
 
     var buses: [Bus] { Bus.defaults + customBuses }
 
-    func addBus(named name: String) {
+    func addBus(named name: String) -> Bus? {
         let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased().replacingOccurrences(of: " ", with: "-")
             .filter { $0.isLetter || $0.isNumber || $0 == "-" }
         guard !normalized.isEmpty, !buses.contains(Bus(normalized)) else {
             status = "Choose a unique channel name."
-            return
+            return nil
         }
-        customBuses.append(Bus(normalized))
+        let bus = Bus(normalized)
+        customBuses.append(bus)
         persist()
         status = "Created channel: " + normalized
+        return bus
+    }
+
+    func buildDevice(for bus: Bus) { runDeviceAction("install", bus: bus) }
+    func removeDevice(for bus: Bus) { runDeviceAction("uninstall", bus: bus) }
+
+    private func runDeviceAction(_ mode: String, bus: Bus) {
+        guard !buildingDevices.contains(bus) else { return }
+        let executable = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Resources/DeviceTools/build-custom-device.sh")
+        guard FileManager.default.fileExists(atPath: executable.path) else {
+            status = "Device builder is missing from the app."
+            return
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [executable.path, mode, bus.title]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        let pkg = Self.supportDir.appendingPathComponent(
+            "DeviceInstallers/\(bus.title)-\(mode).pkg")
+        process.terminationHandler = { [weak self] finished in
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let log = String(decoding: data, as: UTF8.self)
+            Task { @MainActor [weak self] in
+                self?.buildingDevices.remove(bus)
+                self?.deviceBuilders.removeValue(forKey: bus)
+                if finished.terminationStatus == 0,
+                   FileManager.default.fileExists(atPath: pkg.path) {
+                    self?.status = "Driver package ready. Approve the macOS Installer when audio is idle."
+                    NSWorkspace.shared.open(pkg)
+                } else {
+                    self?.status = "Driver build failed: " + String(log.suffix(200))
+                }
+            }
+        }
+        do {
+            try process.run()
+            deviceBuilders[bus] = process
+            buildingDevices.insert(bus)
+            status = "Building " + bus.title + " audio device…"
+        } catch {
+            status = "Could not launch device builder: " + error.localizedDescription
+        }
     }
 
     func removeBus(_ bus: Bus, router: RouterManager) {
@@ -254,6 +303,24 @@ final class StudioModel: ObservableObject {
             status = "Restored this app to normal macOS audio routing."
         }
         persist()
+    }
+
+    func peak(for bus: Bus) -> Double { levels[bus] ?? 0.0 }
+
+    func refreshMeters() {
+        guard bridgeActive else {
+            if !levels.isEmpty { levels = [:] }
+            return
+        }
+        let file = Self.supportDir.appendingPathComponent("bridge-meters.txt")
+        guard let content = try? String(contentsOf: file, encoding: .utf8) else { return }
+        var updated: [Bus: Double] = [:]
+        for line in content.split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            guard parts.count == 2, let peak = Double(parts[1]), peak.isFinite else { continue }
+            updated[Bus(String(parts[0]).lowercased())] = max(0, min(1, peak))
+        }
+        levels = updated
     }
 
     func setEffectsToMic(_ value: Double) {

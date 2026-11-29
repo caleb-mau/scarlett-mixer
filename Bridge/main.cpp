@@ -179,6 +179,7 @@ struct InputBus {
     std::atomic<float> gain{1.0f};
     std::atomic<uint64_t> callbacks{0};
     std::atomic<uint64_t> errors{0};
+    std::atomic<float> inputPeak{0.0f};
 
     explicit InputBus(std::string name, AudioObjectID device)
         : name(std::move(name)), unit(newHALUnit(true, device)) {
@@ -205,6 +206,12 @@ struct InputBus {
                                            reinterpret_cast<AudioBufferList*>(&storage));
         if (code == noErr) {
             self->ring.push(self->scratch[0].data(), self->scratch[1].data(), frames);
+            float peak = 0.0f;
+            for (UInt32 i = 0; i < frames; ++i) {
+                peak = std::max(peak, std::fabs(self->scratch[0][i]));
+                peak = std::max(peak, std::fabs(self->scratch[1][i]));
+            }
+            self->inputPeak.store(peak, std::memory_order_relaxed);
             if (self->isEffects)
                 self->effectsMicFeed.push(self->scratch[0].data(), self->scratch[1].data(), frames);
             self->callbacks.fetch_add(1, std::memory_order_relaxed);
@@ -339,6 +346,34 @@ void updateGains(Monitor& mixer, MicRelay* microphone, const std::filesystem::pa
 } // namespace
 
 int main(int argc, char* argv[]) {
+    if (argc > 1 && std::string(argv[1]) == "--self-test") {
+        StereoRing buffer;
+        std::array<float, 256> left{}, right{}, outputL{}, outputR{};
+        for (size_t i = 0; i < left.size(); ++i) {
+            left[i] = static_cast<float>(i) / 1024.0f;
+            right[i] = -left[i];
+        }
+        buffer.push(left.data(), right.data(), left.size());
+        buffer.addTo(outputL.data(), outputR.data(), outputL.size(), 0.5f);
+        bool success = true;
+        for (size_t i = 0; i < left.size(); ++i) {
+            if (std::fabs(outputL[i] - left[i] * 0.5f) > 0.000001f ||
+                std::fabs(outputR[i] - right[i] * 0.5f) > 0.000001f)
+                success = false;
+        }
+        if (buffer.produced.load() != buffer.consumed.load()) success = false;
+        std::fill(outputL.begin(), outputL.end(), 0.0f);
+        buffer.addTo(outputL.data(), outputR.data(), outputL.size(), 1.0f);
+        for (float value : outputL) if (value != 0.0f) success = false;
+        std::cout << (success ? "RING_SELF_TEST_OK" : "RING_SELF_TEST_FAILED") << "\n";
+        return success ? 0 : 1;
+    }
+    if (argc > 1 && std::string(argv[1]) == "--list-devices") {
+        for (auto id : allDevices())
+            std::cout << readString(id, kAudioObjectPropertyName) << " : "
+                      << readString(id, kAudioDevicePropertyDeviceUID) << "\n";
+        return 0;
+    }
     std::signal(SIGINT, onStop);
     std::signal(SIGTERM, onStop);
     const std::string output = argc > 1 ? argv[1] : "Scarlett Solo 4th Gen";
@@ -383,8 +418,26 @@ int main(int argc, char* argv[]) {
         }
         std::cout << "READY virtual devices -> Scarlett @ 48000 Hz\n" << std::flush;
         auto lastStats = std::chrono::steady_clock::now();
+        const auto meterFile = settings.empty() ? std::filesystem::path() :
+            std::filesystem::path(settings).parent_path() / "bridge-meters.txt";
         while (running.load(std::memory_order_relaxed)) {
             if (!settings.empty()) updateGains(monitor, mic.get(), settings);
+            if (!meterFile.empty()) {
+                const auto stagingFile = meterFile.string() + ".tmp";
+                {
+                    std::ofstream out(stagingFile, std::ios::trunc);
+                    for (const auto& bus : monitor.inputs)
+                        out << bus->name << " "
+                            << bus->inputPeak.load(std::memory_order_relaxed) *
+                               bus->gain.load(std::memory_order_relaxed) << "\n";
+                    if (mic)
+                        out << "Mic "
+                            << mic->microphone.inputPeak.load(std::memory_order_relaxed) *
+                               mic->microphoneGain.load(std::memory_order_relaxed) << "\n";
+                }
+                std::error_code ec;
+                std::filesystem::rename(stagingFile, meterFile, ec);
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
             if (std::chrono::steady_clock::now() - lastStats >= std::chrono::seconds(10)) {
                 for (auto& bus : monitor.inputs)

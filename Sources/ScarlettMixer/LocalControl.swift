@@ -55,6 +55,17 @@ final class LocalControl {
         guard let first = request.components(separatedBy: "\r\n").first else {
             return (400, "Empty request")
         }
+        // Reject browser cross-origin POSTs and DNS-rebinding Host headers.
+        let headers = request.components(separatedBy: "\r\n")
+        if headers.contains(where: { $0.lowercased().hasPrefix("origin:") }) {
+            return (403, "Cross-origin requests are not allowed")
+        }
+        guard headers.contains(where: {
+            let h = $0.lowercased()
+            return h == "host: 127.0.0.1:17861" || h == "host: localhost:17861"
+        }) else {
+            return (403, "Only local hosts are allowed")
+        }
         let words = first.split(separator: " ")
         guard words.count >= 2 else { return (400, "Malformed request") }
         let method = String(words[0])

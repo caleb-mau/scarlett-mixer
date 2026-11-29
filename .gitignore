@@ -6,3 +6,4 @@ DriverDist/
 *.xcuserdata/
 ThirdParty/BlackHole/
 .swiftpm/
+.vscode/

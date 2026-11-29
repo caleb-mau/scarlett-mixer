@@ -13,6 +13,8 @@ jobs:
         run: swift build -c debug --product ScarlettMixer
       - name: Compile C++20 bridge
         run: bash Bridge/build.sh
+      - name: Audio buffer self test
+        run: build/scarlett-bridge --self-test
       - name: Generate stereo virtual devices
         run: bash Tools/package-virtual-devices.sh Game Chat Music Browser System Effects Mic
       - name: Package signed local-development app

@@ -7,7 +7,7 @@ Native software audio routing and a GoXLR-like mixer for macOS, built around the
 - Native SwiftUI mixer with Game, Chat, Music, Browser, System, Effects and Mic channel strips.
 - Individual faders, mute, separate per-application faders, assignable channels and persistent settings.
 - Per-application routing via Core Audio process taps (based on MIT-licensed SoundRouter).
-- Custom software categories can be added and deleted.
+- Custom software categories can be created and removed. New devices can be built and packaged through the app, with separate macOS administrator approval to install or uninstall their HAL drivers.
 - Seven standalone, selectable stereo virtual audio devices built from the GPL-3.0 BlackHole driver.
 - C++20 Core Audio bridge monitors virtual devices through the Scarlett physical output.
 - Scarlett XLR microphone input channel 1 to independent stereo Mic virtual input.
@@ -67,3 +67,18 @@ Use a Stream Deck HTTP action or a script command. The API listens only on the l
 ## Windows
 
 See Windows/README.md. Mac version builds; Windows port requires separate WASAPI and virtual-device driver implementation.
+
+
+## Custom device workflow
+
+In Mixer, choose New Channel, type a name such as Podcast, and create. The app builds a real standalone stereo Core Audio driver from included GPL source and launches its install package. Approve the Installer only when no recording or stream is active. After Core Audio restarts, reopen the app and assign an audio application to that new device. Use the Virtual Devices panel to build/rebuild or uninstall a custom device. This is not an instant hot-plug operation.
+
+## Test coverage
+
+- SwiftUI app builds and runs on the owner's Mac.
+- Seven named HAL driver bundles compile and pass codesign verification.
+- A custom Podcast driver install and uninstall package was built and inspected, not installed.
+- C++ StereoRing audio buffer self-test passes.
+- Local Stream Deck HTTP health, Game fader and mute changes verified on 127.0.0.1.
+- Cross-origin web requests are rejected with HTTP 403.
+- Real audio transmission, Mic capture, OBS separation, and low-latency testing require installing drivers while OBS is idle.

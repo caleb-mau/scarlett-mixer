@@ -1,4 +1,5 @@
 import AudioRouterCore
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -15,6 +16,9 @@ struct ScarlettMixerApp: App {
                 .frame(minWidth: 950, minHeight: 620)
                 .preferredColorScheme(.dark)
                 .task { studio.restore(in: router); studio.startBridge(in: router); studio.startController(in: router) }
+                .onReceive(Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()) { _ in
+                    studio.refreshMeters()
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1200, height: 760)
@@ -194,7 +198,9 @@ struct MixerPanel: View {
         .alert("Create a Channel", isPresented: $showAddBus) {
             TextField("Example: Browser, Discord, Music", text: $newBus)
             Button("Create") {
-                studio.addBus(named: newBus)
+                if let bus = studio.addBus(named: newBus) {
+                    studio.buildDevice(for: bus)
+                }
                 newBus = ""
             }
             Button("Cancel", role: .cancel) {}
@@ -225,6 +231,16 @@ struct ChannelStrip: View {
             Text("\(assigned) APP\(assigned == 1 ? "" : "S")")
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(UI.muted)
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.10))
+                    Capsule().fill(bus.tint)
+                        .frame(width: geometry.size.width * studio.peak(for: bus))
+                }
+            }
+            .frame(height: 6)
+            .accessibilityLabel("Audio level")
+            .accessibilityValue("\(Int(studio.peak(for: bus) * 100)) percent")
             Slider(value: Binding(
                 get: { studio.busGain(bus) },
                 set: { studio.setBusGain($0, for: bus, router: router) }
@@ -467,16 +483,25 @@ struct VirtualPanel: View {
                         Image(systemName: bus.symbol).foregroundStyle(bus.tint)
                         Text(bus.title)
                         Spacer()
-                        Text(studio.virtualDevice(for: bus, router: router) == nil
-                             ? "Not installed" : "Available")
-                            .foregroundStyle(studio.virtualDevice(for: bus, router: router) == nil
-                                             ? UI.muted : .green)
+                        if let _ = studio.virtualDevice(for: bus, router: router) {
+                        Text("Available").foregroundStyle(.green)
+                        if !Bus.defaults.contains(bus) {
+                            Button("Uninstall") { studio.removeDevice(for: bus) }
+                                .buttonStyle(.bordered)
+                        }
+                    } else {
+                        Button(studio.buildingDevices.contains(bus) ? "Building…" : "Build Driver") {
+                            studio.buildDevice(for: bus)
+                        }
+                        .disabled(studio.buildingDevices.contains(bus))
+                        .buttonStyle(.bordered)
+                    }
                     }
                     .font(.system(size: 12))
                     .padding(12)
                     .background(UI.panel, in: RoundedRectangle(cornerRadius: 10))
                 }
-                Text("Custom channels require a matching virtual audio driver. Build one using Tools/build-virtual-device.sh, then install the driver with administrator approval.")
+                Text("New channels can build their own virtual audio drivers. macOS requires administrator approval to install or remove a device. Adding or deleting a driver restarts the audio service.")
                     .font(.system(size: 12)).foregroundStyle(UI.muted)
                 Spacer()
             }.padding(26)
