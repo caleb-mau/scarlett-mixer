@@ -14,6 +14,16 @@ fi
 ID="$(printf '%s' "$KEY" | tr '[:upper:]' '[:lower:]')"
 BASE="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCE="$BASE/ThirdParty/BlackHole"
+if [[ ! -f "$SOURCE/BlackHole.xcodeproj/project.pbxproj" ]]; then
+  # Retained GPL source archive also supports fresh CI checkouts.
+  ARCHIVE="$BASE/Licenses/BlackHole-source.tar.gz"
+  [[ -f "$ARCHIVE" ]] || { echo "Missing retained GPL driver source archive" >&2; exit 3; }
+  SOURCE="$BASE/build/ScarlettDriverSource/BlackHole"
+  if [[ ! -f "$SOURCE/BlackHole.xcodeproj/project.pbxproj" ]]; then
+    mkdir -p "$BASE/build/ScarlettDriverSource"
+    tar -xzf "$ARCHIVE" -C "$BASE/build/ScarlettDriverSource"
+  fi
+fi
 [[ -f "$SOURCE/BlackHole.xcodeproj/project.pbxproj" ]] || exit 3
 DEST="$BASE/build/VirtualDevices/$KEY"
 mkdir -p "$DEST"
