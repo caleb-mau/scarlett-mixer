@@ -19,7 +19,7 @@ Native software audio routing and a GoXLR-like mixer for macOS, built around the
 1. Run: bash Tools/package-virtual-devices.sh Game Chat Music Browser System Effects Mic
 2. Run: bash Packaging/build-app.sh
 3. Open: build/Scarlett Mixer.app
-4. When OBS, streams, calls, or recordings are stopped, use Virtual Devices > Open Device Installer. Grant macOS administrator authorization. Installation restarts Core Audio and momentarily interrupts all system audio.
+4. When OBS, streams, calls, or recordings are stopped, use Virtual Devices > Open Device Installer. Grant macOS administrator authorization. The installer attempts to restart Core Audio and interrupts sound briefly. If the new devices do not appear, reboot macOS; do not disable SIP.
 5. Open or relaunch Scarlett Mixer. Start the audio bridge in Virtual Devices if needed.
 6. Use App Sources to route Minecraft to Game, Chrome to Browser, etc. Apps that allow selecting a sound device can also choose those virtual devices directly.
 7. OBS can add Game, Chat, Music, Browser, System, Effects or Mic as an independent audio input.
@@ -82,3 +82,8 @@ In Mixer, choose New Channel, type a name such as Podcast, and create. The app b
 - Local Stream Deck HTTP health, Game fader and mute changes verified on 127.0.0.1.
 - Cross-origin web requests are rejected with HTTP 403.
 - Real audio transmission, Mic capture, OBS separation, and low-latency testing require installing drivers while OBS is idle.
+
+
+## macOS 27 Core Audio reload
+
+On the owner's Mac, the first test installer completed, but the audio daemon did not restart and the devices had not appeared in Core Audio. macOS rejected launchctl kickstart due to System Integrity Protection. The installer now attempts the established coreaudiod termination/relaunch technique, while preserving SIP. If it cannot reload the devices, reboot macOS after saving work. Never disable SIP to fix a virtual audio driver.

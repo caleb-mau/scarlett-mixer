@@ -15,4 +15,4 @@ for name in Game Chat Music Browser System Effects Mic; do
   fi
 done
 pkgutil --forget com.calebmau.scarlettmixer.virtualdevices >/dev/null 2>&1 || true
-launchctl kickstart -k system/com.apple.audio.coreaudiod || true
+/usr/bin/killall -9 coreaudiod >/dev/null 2>&1 || /usr/bin/logger -t ScarlettMixer "Reboot macOS to finish audio device removal"

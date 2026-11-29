@@ -453,7 +453,7 @@ struct VirtualPanel: View {
                             }
                         }.buttonStyle(.bordered)
                     }
-                    Text("Installing drivers requires administrator authorization and restarts the macOS audio service. Do not install during a recording or live stream.")
+                    Text("Installing drivers requires administrator authorization and briefly interrupts audio. If the devices do not appear afterward, restart your Mac. Do not install during recording or streaming.")
                         .font(.system(size: 11)).foregroundStyle(UI.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

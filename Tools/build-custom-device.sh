@@ -18,7 +18,7 @@ mkdir -p "$OUTPUT" "$SCRIPTS"
 cat > "$SCRIPTS/postinstall" <<'POST'
 #!/bin/bash
 # Reload Core Audio once. This momentarily interrupts existing sound.
-launchctl kickstart -k system/com.apple.audio.coreaudiod >/dev/null 2>&1 || true
+/usr/bin/killall -9 coreaudiod >/dev/null 2>&1 || /usr/bin/logger -t ScarlettMixer "Audio daemon restart blocked: reboot macOS to activate virtual devices"
 exit 0
 POST
 chmod 755 "$SCRIPTS/postinstall"

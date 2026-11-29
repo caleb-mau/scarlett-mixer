@@ -18,7 +18,7 @@ mkdir -p "$SCRIPTS"
 cat > "$SCRIPTS/postinstall" <<'POST'
 #!/bin/bash
 # Core Audio must reload after HAL plugin changes. Audio playback pauses briefly.
-launchctl kickstart -k system/com.apple.audio.coreaudiod >/dev/null 2>&1 || true
+/usr/bin/killall -9 coreaudiod >/dev/null 2>&1 || /usr/bin/logger -t ScarlettMixer "Audio daemon restart blocked: reboot macOS to activate virtual devices"
 exit 0
 POST
 chmod 755 "$SCRIPTS/postinstall"
