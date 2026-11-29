@@ -3,8 +3,6 @@ import CoreAudio
 import Darwin
 import Foundation
 
-/// 一個「有音訊能力」的行程。Core Audio 會替每個開過音訊的行程建立 process object，
-/// 這是 per-app 路由的基本單位。
 public struct AudioProcess: Identifiable, Hashable, Sendable {
     public let id: AudioObjectID
     public let pid: pid_t
@@ -36,7 +34,6 @@ public struct AudioProcess: Identifiable, Hashable, Sendable {
         self.isRecording = recording != 0
     }
 
-    /// 測試用：直接指定各欄位，不經過 Core Audio。
     init(
         id: AudioObjectID,
         pid: pid_t,
@@ -61,20 +58,13 @@ public struct AudioProcess: Identifiable, Hashable, Sendable {
     }
 }
 
-/// 一個「播放源」：使用者眼中的一個 App，以及它底下所有會發出聲音的行程。
 ///
-/// 瀏覽器、Slack、LINE 這類 App 的音訊其實是由獨立的 helper 行程送出的，
-/// 直接對主行程建 tap 完全抓不到聲音。所以這裡把 helper 併回它所屬的 App，
-/// 一組共用一條路由。
 public struct AudioProcessGroup: Identifiable, Hashable, Sendable {
-    /// 路由設定的鍵：優先用 App 的 bundle ID，沒有的話退回 pid。
     public let key: String
     public let name: String
     public let bundleID: String?
-    /// 代表性的 pid，用來取圖示。
     public let pid: pid_t
     public let processes: [AudioProcess]
-    /// 沒有對應到任何一般 App 的行程（系統守護程序、背景服務）。
     public let isSystemProcess: Bool
 
     public var id: String { key }
@@ -89,17 +79,13 @@ public struct AudioProcessGroup: Identifiable, Hashable, Sendable {
 }
 
 public enum AudioProcesses {
-    /// 系統上所有已註冊的音訊行程（未分組）。
     public static func all() -> [AudioProcess] {
         let ids: [AudioObjectID] = (try? AudioObjectID.system.readArray(kAudioHardwarePropertyProcessObjectList)) ?? []
         return ids.compactMap(AudioProcess.init(objectID:))
     }
 
-    /// 所有播放源，已依所屬 App 分組。
     ///
-    /// 排序：正在出聲的排最前面，其次是一般 App，系統程序墊底。
     public static func groups() -> [AudioProcessGroup] {
-        // 同一次呼叫裡共用歸戶查詢結果，避免對每個行程重複走一次路徑解析。
         var ownerCache: [pid_t: OwningApplication?] = [:]
         return makeGroups(from: all()) { pid in
             if let cached = ownerCache[pid] { return cached }
@@ -109,7 +95,6 @@ public enum AudioProcesses {
         }
     }
 
-    /// 分組的純邏輯，不碰 Core Audio——歸戶方式由 `resolveOwner` 注入，方便測試。
     static func makeGroups(
         from processes: [AudioProcess],
         resolveOwner: (pid_t) -> OwningApplication?
@@ -148,7 +133,6 @@ public enum AudioProcesses {
         groups().first { $0.key == key }
     }
 
-    /// 名稱或 bundle ID 的模糊比對，給 CLI 用。
     public static func search(_ query: String) -> [AudioProcess] {
         let needle = query.lowercased()
         return all().filter { process in
@@ -157,7 +141,6 @@ public enum AudioProcesses {
         }
     }
 
-    /// 分組後的模糊比對：搜到 helper 也會回傳整個 App 的所有行程。
     public static func searchGroups(_ query: String) -> [AudioProcessGroup] {
         let needle = query.lowercased()
         return groups().filter { group in
@@ -167,26 +150,16 @@ public enum AudioProcesses {
         }
     }
 
-    // MARK: - 找出行程所屬的 App
 
     struct OwningApplication {
         let pid: pid_t
         let bundleID: String
         let name: String
-        /// 是不是使用者眼中的一般 App（會出現在 Dock 裡）。
-        /// 控制中心、loginwindow、Siri 這些雖然也是 .app，但不該混在使用者的清單裡。
         let isUserApplication: Bool
     }
 
-    /// 找出某個行程屬於哪個 App。
     ///
-    /// 主要靠執行檔路徑：helper 與 XPC 服務都住在所屬 App 的 bundle 裡，
-    /// 例如 `/Applications/LINE.app/Contents/XPCServices/LINE.AudioService.xpc/…`，
-    /// 取路徑上最外層的 `.app` 就是它的歸屬。
     ///
-    /// 不用父行程鏈當主要手段，是因為 XPC 服務是由 launchd 啟動的，
-    /// 它們的父行程是 launchd 而不是那個 App——而 XPC 服務往往正是真正發聲的那個。
-    /// 父行程鏈只當備援，處理不住在 bundle 裡、但由某個 App 直接生出來的行程。
     static func owningApplication(of pid: pid_t) -> OwningApplication? {
         if let fromPath = owningApplicationFromExecutablePath(of: pid) {
             return fromPath
@@ -194,13 +167,11 @@ public enum AudioProcesses {
         return owningApplicationFromParentChain(of: pid)
     }
 
-    /// bundle 路徑 → App 資訊。同一個 App 底下常有好幾個行程，查一次就夠。
     private static var bundleCache: [String: OwningApplication?] = [:]
 
     static func owningApplicationFromExecutablePath(of pid: pid_t) -> OwningApplication? {
         guard let path = executablePath(of: pid) else { return nil }
         let components = path.components(separatedBy: "/")
-        // firstIndex 取到的是最外層的 .app：巢狀的 helper app 會歸給外面那個。
         guard let index = components.firstIndex(where: { $0.hasSuffix(".app") }) else { return nil }
         let bundlePath = components[0...index].joined(separator: "/")
 
@@ -213,7 +184,6 @@ public enum AudioProcesses {
         }
         guard var owner = resolved else { return nil }
 
-        // App 本體正在跑的話改用它的 pid，這樣才取得到圖示。
         if let running = NSRunningApplication
             .runningApplications(withBundleIdentifier: owner.bundleID).first {
             owner = OwningApplication(
@@ -234,8 +204,6 @@ public enum AudioProcesses {
             ?? (info?["CFBundleName"] as? String)
             ?? ((path as NSString).lastPathComponent as NSString).deletingPathExtension
 
-        // 有在跑就直接看啟動策略；沒在跑時退而求其次看路徑，
-        // 住在 /System 底下的一律當系統元件。
         let isUserApplication: Bool
         if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
             isUserApplication = running.activationPolicy == .regular
@@ -256,12 +224,10 @@ public enum AudioProcesses {
 
     static func owningApplicationFromParentChain(of pid: pid_t) -> OwningApplication? {
         var current = pid
-        // 防呆上限：行程樹不該這麼深，走太久就是資料有問題。
         for _ in 0..<12 {
             if let app = NSRunningApplication(processIdentifier: current),
                app.activationPolicy == .regular,
                let bundleID = app.bundleIdentifier {
-                // 這條路徑本來就只認 .regular 的 App，一定是使用者可見的。
                 return OwningApplication(
                     pid: current,
                     bundleID: bundleID,
@@ -291,17 +257,9 @@ public enum AudioProcesses {
         Observer(queue: queue, handler: handler)
     }
 
-    /// 監看指定行程的音訊活動狀態。
     ///
-    /// 行程清單本身的通知（kAudioHardwarePropertyProcessObjectList）只在行程加入或
-    /// 離開時觸發，App 按下暫停／播放並不會動到那份清單，所以要逐一監看每個行程。
     ///
-    /// 註冊的是 `kAudioProcessPropertyIsRunning` 而不是看似更貼切的
-    /// `kAudioProcessPropertyIsRunningOutput`：實測 macOS 26 的 HAL 只會針對
-    /// `IsRunning`（glob）與 `Devices`（inpt／outp）送出通知，掛在 `IsRunningOutput`
-    /// 上永遠不會被觸發。收到通知後我們仍是重讀 `IsRunningOutput` 取得實際狀態。
     ///
-    /// 回傳值釋放時會自動移除所有監聽器。
     public static func observePlaybackState(
         of processObjectIDs: [AudioObjectID],
         queue: DispatchQueue = .main,
@@ -310,12 +268,10 @@ public enum AudioProcesses {
         PlaybackObserver(objectIDs: processObjectIDs, queue: queue, handler: handler)
     }
 
-    /// 回傳型別要讓 RouterManager 讀得到 installedCount，所以不設為 private。
     public final class PlaybackObserver {
         private let queue: DispatchQueue
         private var blocks: [(AudioObjectID, AudioObjectPropertyListenerBlock)] = []
 
-        /// 實際掛上的監聽器數量，給診斷用。
         public var installedCount: Int { blocks.count }
 
         init(objectIDs: [AudioObjectID], queue: DispatchQueue, handler: @escaping () -> Void) {

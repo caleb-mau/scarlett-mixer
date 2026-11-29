@@ -2,14 +2,13 @@ import AudioRouterCore
 import Foundation
 import Network
 
-/// Small loopback-only HTTP endpoint for local hardware controllers such as Stream Deck.
-/// No LAN listener and no driver installation/update endpoints.
+/// Local Stream Deck API. Never binds to a LAN address.
 @MainActor
 final class LocalControl {
-    private var listener: NWListener?
+    static nonisolated let port: UInt16 = 17861
     private weak var studio: StudioModel?
     private let router: RouterManager
-    static let port: UInt16 = 17861
+    private var listener: NWListener?
 
     init(studio: StudioModel, router: RouterManager) {
         self.studio = studio
@@ -19,97 +18,71 @@ final class LocalControl {
     func start() throws {
         guard listener == nil else { return }
         let parameters = NWParameters.tcp
-        guard let port = NWEndpoint.Port(rawValue: Self.port) else { return }
-        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
-        let socket = try NWListener(using: parameters)
-        let advertisedPort = Self.port
-        socket.stateUpdateHandler = { state in
-            switch state {
-            case .ready: NSLog("Scarlett Mixer local HTTP ready: 127.0.0.1:%d", Int(advertisedPort))
-            case .failed(let error): NSLog("Scarlett Mixer local HTTP failed: %@", String(describing: error))
-            default: break
-            }
-        }
-        socket.newConnectionHandler = { [weak self] connection in
+        parameters.requiredLocalEndpoint = .hostPort(
+            host: .ipv4(.loopback),
+            port: NWEndpoint.Port(rawValue: Self.port)!
+        )
+        let server = try NWListener(using: parameters)
+        server.newConnectionHandler = { [weak self] connection in
             connection.start(queue: .global(qos: .userInitiated))
             connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
                 bytes, _, _, _ in
-                let request = String(data: bytes ?? Data(), encoding: .utf8) ?? ""
+                let request = String(decoding: bytes ?? Data(), as: UTF8.self)
                 Task { @MainActor [weak self] in
-                    let reply = self?.handle(request) ?? (503, "Mixer not available")
-                    let message = "HTTP/1.1 \(reply.0) \(reply.0 == 200 ? "OK" : "Error")\r\n"
-                        + "Content-Type: text/plain; charset=utf-8\r\n"
-                        + "Content-Length: \(reply.1.utf8.count)\r\n"
-                        + "Connection: close\r\n\r\n" + reply.1
-                    connection.send(content: Data(message.utf8),
+                    let response = self?.respond(to: request) ?? (503, "Not ready")
+                    let body = response.1
+                    let reply = "HTTP/1.1 \(response.0) STATUS\r\n" +
+                        "Content-Type: text/plain; charset=utf-8\r\n" +
+                        "Content-Length: \(body.utf8.count)\r\n" +
+                        "Connection: close\r\n\r\n" + body
+                    connection.send(content: Data(reply.utf8),
                                     completion: .contentProcessed { _ in connection.cancel() })
                 }
             }
         }
-        socket.start(queue: .global(qos: .utility))
-        listener = socket
+        server.start(queue: .global(qos: .utility))
+        listener = server
     }
 
-    private func handle(_ request: String) -> (Int, String) {
-        guard let studio else { return (503, "Mixer unavailable") }
-        guard let first = request.components(separatedBy: "\r\n").first else {
-            return (400, "Empty request")
-        }
-        // Reject browser cross-origin POSTs and DNS-rebinding Host headers.
+    private func respond(to request: String) -> (Int, String) {
+        guard let studio else { return (503, "Not ready") }
         let headers = request.components(separatedBy: "\r\n")
-        if headers.contains(where: { $0.lowercased().hasPrefix("origin:") }) {
-            return (403, "Cross-origin requests are not allowed")
-        }
         guard headers.contains(where: {
             let h = $0.lowercased()
-            return h == "host: 127.0.0.1:17861" || h == "host: localhost:17861"
-        }) else {
-            return (403, "Only local hosts are allowed")
+            return h == "host: localhost:17861" || h == "host: 127.0.0.1:17861"
+        }) else { return (403, "Local access only") }
+        guard !headers.contains(where: { $0.lowercased().hasPrefix("origin:") }) else {
+            return (403, "Web origins not permitted")
         }
-        let words = first.split(separator: " ")
-        guard words.count >= 2 else { return (400, "Malformed request") }
-        let method = String(words[0])
-        let urlString = String(words[1])
-        guard let components = URLComponents(string: "http://localhost" + urlString) else {
-            return (400, "Invalid path")
+        let first = headers.first?.split(separator: " ") ?? []
+        guard first.count >= 2,
+              let url = URLComponents(string: "http://localhost" + first[1]) else {
+            return (400, "Invalid request")
         }
-        let path = components.path.split(separator: "/").map(String.init)
-        if method == "GET", path == ["health"] {
-            return (200, "Scarlett Mixer API: ready")
+        if first[0] == "GET", url.path == "/health" {
+            return (200, "Scarlett Mixer ready")
         }
-        guard method == "POST" else { return (405, "POST required") }
-        if path.count == 3, path[0] == "channel", path[2] == "volume" {
-            guard let bus = studio.buses.first(where: { $0.rawValue == path[1] }),
-                  let number = components.queryItems?.first(where: { $0.name == "value" })?.value,
-                  let gain = Double(number), gain.isFinite, gain >= 0, gain <= 1 else {
-                return (400, "Use a valid bus and value from 0 to 1")
+        guard first[0] == "POST" else { return (405, "POST required") }
+        let path = url.path.split(separator: "/").map(String.init)
+        let value = url.queryItems?.first(where: { $0.name == "value" })?.value
+        if path.count == 3, path[0] == "channel",
+           let name = studio.groups.first(where: { $0.lowercased() == path[1] }) {
+            if path[2] == "volume", let value, let level = Double(value),
+               level.isFinite, (0...1).contains(level) {
+                studio.setLevel(level, group: name, router: router)
+                return (200, "Set \(name) \(level)")
             }
-            studio.setBusGain(gain, for: bus, router: router)
-            return (200, "Volume \(bus.title) \(gain)")
-        }
-        if path.count == 3, path[0] == "channel", path[2] == "mute" {
-            guard let bus = studio.buses.first(where: { $0.rawValue == path[1] }),
-                  let value = components.queryItems?.first(where: { $0.name == "value" })?.value,
-                  ["0", "1"].contains(value) else {
-                return (400, "Use a valid bus and value 0 or 1")
+            if path[2] == "mute", let value, ["0", "1"].contains(value) {
+                studio.setMute(value == "1", group: name, router: router)
+                return (200, "Set \(name) mute \(value)")
             }
-            studio.setBusMuted(value == "1", for: bus, router: router)
-            return (200, "Mute \(bus.title) \(value)")
         }
-        if path.count == 2, path[0] == "pad", let index = Int(path[1]),
-           studio.pads.indices.contains(index) {
-            studio.playPad(index, router: router)
-            return (200, "Triggered sound pad \(index)")
+        if path.count == 2, path[0] == "pad",
+           let index = Int(path[1]), studio.pads.indices.contains(index) {
+            studio.playSound(index)
+            return (200, "Triggered sound \(index)")
         }
-        if path == ["effects-to-mic"] {
-            guard let number = components.queryItems?.first(where: { $0.name == "value" })?.value,
-                  let gain = Double(number), gain.isFinite, gain >= 0, gain <= 1 else {
-                return (400, "Use a value from 0 to 1")
-            }
-            studio.setEffectsToMic(gain)
-            return (200, "Effects to mic \(gain)")
-        }
-        return (404, "No matching audio control")
+        return (404, "Unknown control")
     }
 
     func stop() {

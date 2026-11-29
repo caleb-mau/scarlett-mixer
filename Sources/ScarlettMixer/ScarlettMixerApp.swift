@@ -1,510 +1,403 @@
 import AudioRouterCore
+import AppKit
 import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum Palette {
+    static let bg = Color(red: 0.058, green: 0.061, blue: 0.070)
+    static let panel = Color(red: 0.105, green: 0.112, blue: 0.125)
+    static let line = Color.white.opacity(0.08)
+    static let muted = Color(red: 0.60, green: 0.62, blue: 0.65)
+    static let scarlett = Color(red: 0.96, green: 0.28, blue: 0.34)
+    static let colors: [Color] = [
+        scarlett, .cyan, Color(red: 0.58, green: 0.73, blue: 1),
+        .orange, .green, .purple, .mint, .yellow
+    ]
+}
+
 @main
 struct ScarlettMixerApp: App {
     @StateObject private var router = RouterManager(storeURL: StudioModel.routeURL)
-    @StateObject private var studio = StudioModel()
+    @StateObject private var mixer = StudioModel()
+    @StateObject private var hardware = ScarlettHardware()
 
     var body: some Scene {
         WindowGroup {
-            StudioWindow()
+            MixerWindow()
                 .environmentObject(router)
-                .environmentObject(studio)
-                .frame(minWidth: 950, minHeight: 620)
+                .environmentObject(mixer)
+                .environmentObject(hardware)
+                .frame(minWidth: 870, minHeight: 680)
                 .preferredColorScheme(.dark)
-                .task { studio.restore(in: router); studio.startBridge(in: router); studio.startController(in: router) }
-                .onReceive(Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()) { _ in
-                    studio.refreshMeters()
+                .task {
+                    hardware.refresh()
+                    mixer.restore(router: router)
+                    mixer.startController(router: router)
+                }
+                .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+                    let wasConnected = hardware.isConnected
+                    hardware.refresh()
+                    if wasConnected && !hardware.isConnected { mixer.disconnect(router: router) }
+                    if !wasConnected && hardware.isConnected { mixer.restore(router: router) }
+                }
+                .onReceive(router.$apps) { apps in
+                    mixer.refreshKnownApps(apps, router: router)
                 }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1200, height: 760)
-        .commands {
-            CommandGroup(after: .appInfo) {
-                Button("Reset All Routing") { studio.resetAll(in: router) }
-            }
-        }
+        .defaultSize(width: 1150, height: 810)
     }
 }
 
-enum UI {
-    static let background = Color(red: 0.052, green: 0.057, blue: 0.069)
-    static let sidebar = Color(red: 0.083, green: 0.091, blue: 0.108)
-    static let panel = Color(red: 0.111, green: 0.119, blue: 0.138)
-    static let edge = Color.white.opacity(0.09)
-    static let red = Color(red: 1, green: 0.30, blue: 0.36)
-    static let muted = Color(red: 0.57, green: 0.59, blue: 0.65)
-}
+private struct MixerWindow: View {
+    @EnvironmentObject private var router: RouterManager
+    @EnvironmentObject private var mixer: StudioModel
+    @EnvironmentObject private var hardware: ScarlettHardware
 
-enum StudioPage: String, CaseIterable, Identifiable {
-    case mixer = "Mixer"
-    case apps = "App Sources"
-    case samples = "Soundboard"
-    case routing = "Virtual Devices"
-    var id: String { rawValue }
-    var symbol: String {
-        switch self {
-        case .mixer: return "slider.vertical.3"
-        case .apps: return "square.stack.3d.up.fill"
-        case .samples: return "square.grid.2x2.fill"
-        case .routing: return "point.3.connected.trianglepath.dotted"
+    @State private var showNewGroup = false
+    @State private var newGroupName = ""
+    @State private var appSearch = ""
+
+    private var filteredApps: [RoutedApp] {
+        router.apps.filter {
+            !$0.isSystemProcess &&
+            (appSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(appSearch))
         }
     }
-}
-
-struct StudioWindow: View {
-    @EnvironmentObject var router: RouterManager
-    @EnvironmentObject var studio: StudioModel
-    @State private var page: StudioPage = .mixer
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 13) {
-                HStack(spacing: 12) {
-                    Image(systemName: "waveform.path")
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(UI.red)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("SCARLETT").font(.system(size: 14, weight: .black)).tracking(2)
-                        Text("MIXER").font(.system(size: 11, weight: .medium))
-                            .tracking(3).foregroundStyle(UI.muted)
-                    }
-                }.padding(.top, 24).padding(.bottom, 24)
-                Text("WORKSPACE")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(2).foregroundStyle(UI.muted)
-                ForEach(StudioPage.allCases) { item in
-                    Button {
-                        page = item
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: item.symbol).frame(width: 20)
-                            Text(item.rawValue)
-                            Spacer()
+        VStack(spacing: 0) {
+            topBar
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack {
+                        sectionTitle("YOUR MIXER", detail: "Adjust each sound independently.")
+                        Spacer()
+                        Button {
+                            showNewGroup = true
+                        } label: {
+                            Label("Add Mix", systemImage: "plus")
                         }
-                        .font(.system(size: 13, weight: .medium))
-                        .padding(.horizontal, 14).padding(.vertical, 12)
-                        .foregroundStyle(page == item ? .white : UI.muted)
-                        .background(page == item ? UI.red.opacity(0.17) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 9))
-                    }.buttonStyle(.plain)
-                }
-                Spacer()
-                Text("SOLO 4TH GEN")
-                    .font(.system(size: 10, weight: .bold)).tracking(1)
-                Text("Native audio routing")
-                    .font(.system(size: 11)).foregroundStyle(UI.muted)
-            }
-            .padding(20)
-            .frame(width: 212)
-            .background(UI.sidebar)
-
-            VStack(spacing: 0) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(page.rawValue.uppercased())
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
-                            .tracking(1)
-                        Text("Independent application mixes • Scarlett output")
-                            .font(.system(size: 12)).foregroundStyle(UI.muted)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Palette.scarlett)
                     }
-                    Spacer()
-                    Circle().fill(UI.red).frame(width: 7, height: 7)
-                    Text("MAC AUDIO ENGINE").font(.system(size: 10, weight: .semibold))
-                        .tracking(1.4).foregroundStyle(UI.muted)
+                    channelStrips
+                    appsSection
+                    soundboard
                 }
-                .padding(.horizontal, 28).padding(.top, 28).padding(.bottom, 24)
-                Divider().overlay(UI.edge)
-                Group {
-                    switch page {
-                    case .mixer: MixerPanel()
-                    case .apps: SourcesPanel()
-                    case .samples: SoundboardPanel()
-                    case .routing: VirtualPanel()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider().overlay(UI.edge)
-                HStack(spacing: 8) {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(UI.red)
-                    Text(studio.status)
-                        .lineLimit(2)
-                    Spacer()
-                    Button("Rescan Apps") { router.refresh(); studio.restore(in: router) }
-                        .buttonStyle(.bordered)
-                }
-                .font(.system(size: 11))
-                .foregroundStyle(UI.muted)
-                .padding(13)
+                .padding(26)
             }
+            .scrollIndicators(.visible)
+            footer
         }
-        .background(UI.background)
-        .tint(UI.red)
-    }
-}
-
-struct MixerPanel: View {
-    @EnvironmentObject var router: RouterManager
-    @EnvironmentObject var studio: StudioModel
-    @State private var showAddBus = false
-    @State private var newBus = ""
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("CHANNEL STRIPS")
-                        .font(.system(size: 11, weight: .bold)).tracking(1.7)
-                    Text("Assign applications in App Sources. Adjust the bus level here.")
-                        .font(.system(size: 12)).foregroundStyle(UI.muted)
-                }
-                Spacer()
-                Button {
-                    showAddBus = true
-                } label: {
-                    Label("New Channel", systemImage: "plus")
-                }.buttonStyle(.borderedProminent)
-            }
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 13) {
-                    ForEach(studio.buses) { bus in
-                        ChannelStrip(bus: bus)
-                            .frame(width: 136, height: 440)
-                    }
-                }.padding(.vertical, 6)
-            }
-            Spacer(minLength: 2)
-            HStack(spacing: 10) {
-                Image(systemName: "speaker.wave.2.fill").foregroundStyle(UI.red)
-                Text("MONITOR OUTPUT").font(.system(size: 10, weight: .bold))
-                    .tracking(1.5).foregroundStyle(UI.muted)
-                Picker("Output", selection: Binding(
-                    get: { studio.selectedOutput(in: router)?.uid ?? "" },
-                    set: { studio.setOutput($0, router: router) }
-                )) {
-                    ForEach(router.outputDevices.filter(\.canOutput)) { device in
-                        Text(device.name).tag(device.uid)
-                    }
-                }.labelsHidden().frame(maxWidth: 320)
-                Spacer()
-            }
-            .padding(17)
-            .background(UI.panel, in: RoundedRectangle(cornerRadius: 12))
-        }
-        .padding(26)
-        .alert("Create a Channel", isPresented: $showAddBus) {
-            TextField("Example: Browser, Discord, Music", text: $newBus)
-            Button("Create") {
-                if let bus = studio.addBus(named: newBus) {
-                    studio.buildDevice(for: bus)
-                }
-                newBus = ""
+        .background(Palette.bg)
+        .tint(Palette.scarlett)
+        .alert("Add a Mix", isPresented: $showNewGroup) {
+            TextField("Example: Minecraft, Spotify, Calls", text: $newGroupName)
+            Button("Add") {
+                mixer.addGroup(newGroupName)
+                newGroupName = ""
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Channels group app audio for independent faders and mix assignments.")
+            Text("Give your mix a name. Then assign apps to it below.")
         }
+        .fileImporter(isPresented: Binding(
+            get: { mixer.selectedPadForImport != nil },
+            set: { if !$0 { mixer.selectedPadForImport = nil } }
+        ), allowedContentTypes: [.audio]) { result in
+            let index = mixer.selectedPadForImport
+            mixer.selectedPadForImport = nil
+            if case .success(let url) = result, let index {
+                mixer.importSound(url, index: index)
+            }
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 13) {
+            RoundedRectangle(cornerRadius: 9)
+                .fill(Palette.scarlett)
+                .frame(width: 41, height: 41)
+                .overlay {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("SCARLETT")
+                    .font(.system(size: 13, weight: .heavy))
+                    .tracking(2.7)
+                Text("MIXER")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(2.5)
+                    .foregroundStyle(Palette.muted)
+            }
+            Spacer()
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(hardware.isConnected ? .green : Palette.scarlett)
+                    .frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(hardware.isConnected ? hardware.deviceName : "Scarlett not connected")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(hardware.isConnected
+                         ? "Detected automatically over USB"
+                         : "Connect your Scarlett to start mixing")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.muted)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Palette.panel, in: RoundedRectangle(cornerRadius: 10))
+            Menu {
+                Button("Refresh Apps") { router.refresh() }
+                Button("Reset All Levels") { mixer.resetMix(router: router) }
+                Divider()
+                Button("Open Focusrite Hardware Settings") {
+                    if let url = NSWorkspace.shared.urlForApplication(
+                        withBundleIdentifier: "com.focusrite.control") {
+                        NSWorkspace.shared.open(url)
+                    } else {
+                        mixer.message = "Focusrite Control 2 is not installed."
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 36, height: 36)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 9))
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 38)
+        }
+        .padding(.horizontal, 26)
+        .padding(.top, 27)
+        .padding(.bottom, 21)
+        .background(Palette.panel.opacity(0.5))
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+    }
+
+    private func sectionTitle(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 12, weight: .heavy))
+                .tracking(1.5)
+            Text(detail)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
+        }
+    }
+
+    private var channelStrips: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(mixer.groups, id: \.self) { name in
+                    GroupStrip(name: name, color: Palette.colors[
+                        (mixer.groups.firstIndex(of: name) ?? 0) % Palette.colors.count
+                    ])
+                    .frame(width: 142, height: 325)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden)
+        .disabled(!hardware.isConnected)
+    }
+
+    private var appsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                sectionTitle("APPS", detail: "Choose which mix each app belongs to.")
+                Spacer()
+                Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
+                TextField("Find an app", text: $appSearch)
+                    .textFieldStyle(.plain)
+                    .frame(width: 125)
+                    .font(.system(size: 12))
+                Button {
+                    router.refresh()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.bottom, 2)
+
+            if filteredApps.isEmpty {
+                HStack(spacing: 11) {
+                    Image(systemName: "square.stack.3d.up.slash")
+                    Text("Open a game, browser or music app to see it here.")
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
+            } else {
+                LazyVStack(spacing: 7) {
+                    ForEach(filteredApps) { app in
+                        HStack(spacing: 12) {
+                            Image(systemName: "app.fill")
+                                .foregroundStyle(Palette.scarlett)
+                                .frame(width: 25)
+                            Text(app.name)
+                                .lineLimit(1)
+                                .font(.system(size: 13, weight: .medium))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Picker("Mix", selection: Binding(
+                                get: { mixer.group(for: app.key) },
+                                set: { mixer.setGroup($0, for: app.key, router: router) }
+                            )) {
+                                ForEach(mixer.appGroups, id: \.self) {
+                                    Text($0).tag($0)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 165)
+
+                            Slider(value: Binding(
+                                get: { mixer.appLevel(for: app.key) },
+                                set: { mixer.setAppLevel($0, appKey: app.key, router: router) }
+                            ), in: 0...1)
+                            .frame(width: 115)
+                            Text("\(Int(mixer.appLevel(for: app.key) * 100))%")
+                                .monospacedDigit()
+                                .font(.system(size: 11, weight: .medium))
+                                .frame(width: 36, alignment: .trailing)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 9))
+                    }
+                }
+            }
+        }
+        .disabled(!hardware.isConnected)
+    }
+
+    private var soundboard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            sectionTitle("SOUNDS", detail: "Press a pad to play a sound in your current audio.")
+            HStack(spacing: 12) {
+                ForEach(mixer.pads.indices, id: \.self) { index in
+                    VStack(spacing: 7) {
+                        Button {
+                            mixer.playSound(index)
+                        } label: {
+                            VStack(spacing: 7) {
+                                Image(systemName: "waveform")
+                                    .font(.system(size: 19))
+                                Text(mixer.pads[index].label)
+                                    .font(.system(size: 11, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 76)
+                            .background(Palette.panel, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10)
+                                .stroke(Palette.line, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        Button(mixer.pads[index].filePath == nil ? "Add sound" : "Change sound") {
+                            mixer.selectedPadForImport = index
+                        }
+                        .font(.system(size: 11))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Palette.scarlett)
+                    }
+                }
+            }
+        }
+        .disabled(!hardware.isConnected)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 7) {
+            Circle().fill(hardware.isConnected ? .green : Palette.scarlett)
+                .frame(width: 6, height: 6)
+            Text(mixer.message)
+                .lineLimit(1)
+            Spacer()
+            Text("One Scarlett. One mixer.")
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(Palette.muted)
+        .padding(.horizontal, 26)
+        .padding(.vertical, 13)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
     }
 }
 
-struct ChannelStrip: View {
-    @EnvironmentObject var router: RouterManager
-    @EnvironmentObject var studio: StudioModel
-    let bus: Bus
-    @State private var askDelete = false
-    var assigned: Int { router.apps.filter { studio.isEnabled($0.key) && studio.bus(for: $0.key) == bus }.count }
+private struct GroupStrip: View {
+    @EnvironmentObject private var router: RouterManager
+    @EnvironmentObject private var mixer: StudioModel
+
+    let name: String
+    let color: Color
+    @State private var confirmDelete = false
+
+    private var assignedCount: Int {
+        router.apps.filter { mixer.group(for: $0.key) == name }.count
+    }
+
     var body: some View {
-        VStack(spacing: 18) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(bus.tint)
-                .frame(height: 4)
-            Image(systemName: bus.symbol)
-                .font(.system(size: 24)).foregroundStyle(bus.tint)
-                .frame(height: 35)
-            Text(bus.title.uppercased())
-                .font(.system(size: 11, weight: .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Text("\(assigned) APP\(assigned == 1 ? "" : "S")")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(UI.muted)
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.10))
-                    Capsule().fill(bus.tint)
-                        .frame(width: geometry.size.width * studio.peak(for: bus))
+        VStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(height: 4)
+            HStack {
+                Text(name.uppercased())
+                    .font(.system(size: 11, weight: .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                Spacer(minLength: 0)
+                if !StudioModel.defaults.contains(name) {
+                    Button {
+                        confirmDelete = true
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Palette.muted)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .frame(height: 6)
-            .accessibilityLabel("Audio level")
-            .accessibilityValue("\(Int(studio.peak(for: bus) * 100)) percent")
+            Text(name == "Sounds" ? "Soundboard" : "\(assignedCount) apps")
+                .font(.system(size: 10))
+                .foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
             Slider(value: Binding(
-                get: { studio.busGain(bus) },
-                set: { studio.setBusGain($0, for: bus, router: router) }
+                get: { mixer.level(for: name) },
+                set: { mixer.setLevel($0, group: name, router: router) }
             ), in: 0...1)
             .rotationEffect(.degrees(-90))
-            .frame(width: 40, height: 170)
+            .frame(width: 42, height: 157)
             .frame(maxWidth: .infinity)
-            Text("\(Int(studio.busGain(bus) * 100))%")
+
+            Text("\(Int(mixer.level(for: name) * 100))%")
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .font(.system(size: 14, weight: .bold))
             Button {
-                studio.setBusMuted(!studio.isMuted(bus), for: bus, router: router)
+                mixer.setMute(!mixer.isMuted(name), group: name, router: router)
             } label: {
-                Text(studio.isMuted(bus) ? "UNMUTE" : "MUTE")
+                Text(mixer.isMuted(name) ? "UNMUTE" : "MUTE")
                     .font(.system(size: 10, weight: .bold))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-            .tint(studio.isMuted(bus) ? UI.red : UI.muted)
-            if !Bus.defaults.contains(bus) {
-                Button {
-                    askDelete = true
-                } label: {
-                    Image(systemName: "trash").font(.system(size: 11))
-                }
-                .buttonStyle(.plain).foregroundStyle(UI.muted)
-            }
+            .tint(mixer.isMuted(name) ? Palette.scarlett : Palette.muted)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(UI.panel, in: RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).stroke(UI.edge, lineWidth: 1))
-        .confirmationDialog("Remove \(bus.title)?", isPresented: $askDelete) {
-            Button("Delete Channel", role: .destructive) {
-                studio.removeBus(bus, router: router)
+        .padding(15)
+        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.line))
+        .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete) {
+            Button("Delete Mix", role: .destructive) {
+                mixer.deleteGroup(name, router: router)
             }
         } message: {
-            Text("Apps on this channel will move to System.")
-        }
-    }
-}
-
-struct SourcesPanel: View {
-    @EnvironmentObject var router: RouterManager
-    @EnvironmentObject var studio: StudioModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            Text("Select an application, assign its channel, then switch routing on.")
-                .font(.system(size: 13)).foregroundStyle(UI.muted)
-            if router.apps.isEmpty {
-                ContentUnavailableView("No audio applications found",
-                                       systemImage: "speaker.slash",
-                                       description: Text("Open a game, browser or music app, then rescan."))
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(router.apps) { app in
-                            HStack(spacing: 13) {
-                                Image(systemName: "app.connected.to.app.below.fill")
-                                    .frame(width: 31, height: 31)
-                                    .foregroundStyle(UI.red)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(app.name)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .lineLimit(1)
-                                    Text(app.isRunning ? (app.isPlaying ? "Playing audio" : "Running") : "Remembered")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(UI.muted)
-                                }
-                                Spacer(minLength: 6)
-                                Picker("Bus", selection: Binding(
-                                    get: { studio.bus(for: app.key) },
-                                    set: { studio.setBus($0, for: app.key, router: router) }
-                                )) {
-                                    ForEach(studio.buses) { bus in
-                                        Text(bus.title).tag(bus)
-                                    }
-                                }
-                                .labelsHidden().frame(width: 148)
-                                Toggle("Route", isOn: Binding(
-                                    get: { studio.isEnabled(app.key) },
-                                    set: { studio.setEnabled($0, for: app.key, router: router) }
-                                ))
-                                .labelsHidden().toggleStyle(.switch).frame(width: 52)
-                                Slider(value: Binding(
-                                    get: { studio.appGain(app.key) },
-                                    set: { studio.setAppGain($0, for: app.key, router: router) }
-                                ), in: 0...1)
-                                .frame(width: 95)
-                                Text("\(Int(studio.appGain(app.key) * 100))%")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .monospacedDigit()
-                                    .frame(width: 33, alignment: .trailing)
-                            }
-                            .padding(.vertical, 10).padding(.horizontal, 15)
-                            .background(UI.panel, in: RoundedRectangle(cornerRadius: 10))
-                        }
-                    }
-                }
-            }
-            HStack {
-                Button("Discover background apps") { router.showsSystemProcesses.toggle() }
-                    .buttonStyle(.bordered)
-                Spacer()
-                Button("Restore All Default Routes") { studio.resetAll(in: router) }
-                    .buttonStyle(.bordered)
-            }
-        }.padding(26)
-    }
-}
-
-struct SoundboardPanel: View {
-    @EnvironmentObject var router: RouterManager
-    @EnvironmentObject var studio: StudioModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Load WAV, AIFF or compatible audio files. Each pad sends audio to your selected physical output.")
-                .font(.system(size: 12)).foregroundStyle(UI.muted)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                ForEach(studio.pads.indices, id: \.self) { index in
-                    VStack(spacing: 13) {
-                        Button {
-                            studio.playPad(index, router: router)
-                        } label: {
-                            VStack(spacing: 16) {
-                                Image(systemName: "waveform")
-                                    .font(.system(size: 25))
-                                Text(studio.pads[index].label)
-                                    .font(.system(size: 14, weight: .bold))
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 120)
-                            .background(UI.red.opacity(0.18), in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(UI.red.opacity(0.28)))
-                        }.buttonStyle(.plain)
-                        Button {
-                            studio.importingPadIndex = index
-                            studio.showFileImporter = true
-                        } label: {
-                            Label(studio.pads[index].path == nil ? "Import Sound" : "Replace Sound",
-                                  systemImage: "square.and.arrow.down")
-                        }
-                        .font(.system(size: 11))
-                        .buttonStyle(.bordered)
-                    }
-                    .padding(16)
-                    .background(UI.panel, in: RoundedRectangle(cornerRadius: 14))
-                }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "mic.badge.plus")
-                        .foregroundStyle(UI.red)
-                    Text("SOUNDBOARD TO VIRTUAL MIC")
-                        .font(.system(size: 11, weight: .bold)).tracking(1.2)
-                    Spacer()
-                    Text("\(Int(studio.effectsToMic * 100))%")
-                        .monospacedDigit()
-                }
-                Slider(value: Binding(
-                    get: { studio.effectsToMic },
-                    set: { studio.setEffectsToMic($0) }
-                ), in: 0...1)
-                Text("At 0%, effects only play through the Scarlett monitor. Raise this level to include effects in the separate Mic virtual input for voice chat or streaming.")
-                    .font(.system(size: 11)).foregroundStyle(UI.muted)
-            }.padding(17).background(UI.panel, in: RoundedRectangle(cornerRadius: 12))
-            Spacer()
-        }
-        .padding(26)
-        .fileImporter(isPresented: $studio.showFileImporter, allowedContentTypes: [.audio]) { result in
-            if case .success(let url) = result {
-                studio.importSound(url, to: studio.importingPadIndex)
-            }
-        }
-    }
-}
-
-struct VirtualPanel: View {
-    @EnvironmentObject var router: RouterManager
-    @EnvironmentObject var studio: StudioModel
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 19) {
-                Label("ROUTING ARCHITECTURE", systemImage: "point.3.connected.trianglepath.dotted")
-                    .font(.system(size: 11, weight: .bold)).tracking(1.6)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("REAL COREAUDIO DEVICES")
-                        .foregroundStyle(UI.red)
-                        .font(.system(size: 11, weight: .bold))
-                    Text("Each installed channel is a selectable macOS input and output device. OBS can capture each one independently. The C++ bridge mixes device audio into your Scarlett Solo.")
-                    Text(studio.bridgeActive ? "Bridge is running" : "Bridge is stopped")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(studio.bridgeActive ? .green : UI.muted)
-                    HStack(spacing: 12) {
-                        Button(studio.bridgeActive ? "Stop Audio Bridge" : "Start Audio Bridge") {
-                            if studio.bridgeActive { studio.stopBridge(in: router) }
-                            else { studio.startBridge(in: router); studio.startController(in: router) }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Button("Open Device Installer") {
-                            let pkg = Bundle.main.bundleURL.appendingPathComponent(
-                                "Contents/Resources/ScarlettMixer-Devices.pkg"
-                            )
-                            if FileManager.default.fileExists(atPath: pkg.path) {
-                                NSWorkspace.shared.open(pkg)
-                            } else {
-                                studio.status = "Device installer was not bundled."
-                            }
-                        }.buttonStyle(.bordered)
-                    }
-                    Text("Installing drivers requires administrator authorization and briefly interrupts audio. If the devices do not appear afterward, restart your Mac. Do not install during recording or streaming.")
-                        .font(.system(size: 11)).foregroundStyle(UI.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
-                .background(UI.panel, in: RoundedRectangle(cornerRadius: 12))
-                Text("DETECTED OUTPUT DEVICES")
-                    .font(.system(size: 11, weight: .bold)).tracking(1.6)
-                ForEach(router.outputDevices.filter(\.canOutput)) { device in
-                    HStack {
-                        Image(systemName: device.transportKind == .virtual ? "cable.connector" : "hifispeaker")
-                        Text(device.name)
-                        Spacer()
-                        Text("\(device.outputChannels) outputs")
-                            .foregroundStyle(UI.muted)
-                        if studio.selectedOutput(in: router)?.uid == device.uid {
-                            Text("MONITOR").font(.system(size: 10, weight: .bold)).foregroundStyle(UI.red)
-                        }
-                    }
-                    .font(.system(size: 12))
-                    .padding(13)
-                    .background(UI.panel, in: RoundedRectangle(cornerRadius: 10))
-                }
-                Text("INSTALLED CHANNELS")
-                    .font(.system(size: 11, weight: .bold)).tracking(1.6)
-                ForEach(studio.buses) { bus in
-                    HStack {
-                        Image(systemName: bus.symbol).foregroundStyle(bus.tint)
-                        Text(bus.title)
-                        Spacer()
-                        if let _ = studio.virtualDevice(for: bus, router: router) {
-                        Text("Available").foregroundStyle(.green)
-                        if !Bus.defaults.contains(bus) {
-                            Button("Uninstall") { studio.removeDevice(for: bus) }
-                                .buttonStyle(.bordered)
-                        }
-                    } else {
-                        Button(studio.buildingDevices.contains(bus) ? "Building…" : "Build Driver") {
-                            studio.buildDevice(for: bus)
-                        }
-                        .disabled(studio.buildingDevices.contains(bus))
-                        .buttonStyle(.bordered)
-                    }
-                    }
-                    .font(.system(size: 12))
-                    .padding(12)
-                    .background(UI.panel, in: RoundedRectangle(cornerRadius: 10))
-                }
-                Text("New channels can build their own virtual audio drivers. macOS requires administrator approval to install or remove a device. Adding or deleting a driver restarts the audio service.")
-                    .font(.system(size: 12)).foregroundStyle(UI.muted)
-                Spacer()
-            }.padding(26)
+            Text("Its apps will return to the System mix.")
         }
     }
 }

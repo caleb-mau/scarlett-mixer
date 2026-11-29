@@ -1,4 +1,4 @@
-name: macOS Build
+name: Scarlett Mixer macOS
 on:
   push:
     branches: [main]
@@ -9,16 +9,21 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Compile native Swift mixer
-        run: swift build -c debug --product ScarlettMixer
-      - name: Compile C++20 bridge
-        run: bash Bridge/build.sh
-      - name: Audio buffer self test
-        run: build/scarlett-bridge --self-test
-      - name: Generate stereo virtual devices
-        run: bash Tools/package-virtual-devices.sh Game Chat Music Browser System Effects Mic
-      - name: Package signed local-development app
+      - name: Build native mixer
+        run: swift build -c release --product ScarlettMixer
+      - name: Verify English-only Swift sources
+        run: |
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          import re
+          bad = [str(f) for f in Path("Sources").rglob("*.swift") if re.search("[\u3400-\u9fff\u3040-\u30ff]", f.read_text())]
+          assert not bad, bad
+          PYTEST
+      - name: Package signed development app
         run: bash Packaging/build-app.sh
+      - name: Verify no HAL drivers are bundled
+        run: |
+          ! find "build/Scarlett Mixer.app" -name "*.driver" -o -name "*.pkg" | grep .
       - uses: actions/upload-artifact@v4
         with:
           name: Scarlett-Mixer-macOS-arm64

@@ -2,11 +2,7 @@ import AudioToolbox
 import CoreAudio
 import Foundation
 
-/// 打開一個輸入裝置並持續量測電平。
 ///
-/// 主要用途是驗證虛擬訊源：混音端把音訊寫進「SoundRouter 訊源 N」的輸出，
-/// 這個類別從同一個裝置的輸入端讀回來，證明 loopback 真的接通了。
-/// 對一般使用者來說它也就是個輸入電平表。
 public final class InputMonitor {
     private struct Levels {
         var left: Float32 = 0
@@ -44,28 +40,28 @@ public final class InputMonitor {
     public func start() throws {
         guard !isRunning else { return }
         guard let id = AudioDevices.objectID(forUID: deviceUID) else {
-            throw CoreAudioError(status: kAudioHardwareBadDeviceError, operation: "找不到裝置 \(deviceUID)")
+            throw CoreAudioError(status: kAudioHardwareBadDeviceError, operation: "Device not found \(deviceUID)")
         }
         deviceID = id
 
         let streams: [AudioObjectID] = try deviceID.readArray(
             kAudioDevicePropertyStreams,
             scope: kAudioObjectPropertyScopeInput,
-            label: "讀取輸入 stream"
+            label: "Read input stream"
         )
         guard let first = streams.first else {
             throw CoreAudioError(
                 status: kAudioHardwareUnsupportedOperationError,
-                operation: "「\(deviceUID)」沒有輸入 stream"
+                operation: "\(deviceUID)has no input stream"
             )
         }
         let format: AudioStreamBasicDescription = try first.read(
-            kAudioStreamPropertyVirtualFormat, label: "讀取輸入格式"
+            kAudioStreamPropertyVirtualFormat, label: "Read input format"
         )
         guard format.isFloat32, format.mBytesPerFrame > 0 else {
             throw CoreAudioError(
                 status: kAudioHardwareUnsupportedOperationError,
-                operation: "只支援 32-bit float 輸入（實際為 \(format.debugSummary)）"
+                operation: "Only 32-bit float input is supported (actual \(format.debugSummary))"
             )
         }
 
@@ -104,11 +100,11 @@ public final class InputMonitor {
         }
 
         var procID: AudioDeviceIOProcID?
-        try checked("建立監聽 IOProc") {
+        try checked("Create monitor IOProc") {
             AudioDeviceCreateIOProcIDWithBlock(&procID, deviceID, ioQueue, block)
         }
         ioProcID = procID
-        try checked("啟動監聽") { AudioDeviceStart(deviceID, procID) }
+        try checked("Start monitor") { AudioDeviceStart(deviceID, procID) }
     }
 
     public func stop() {
