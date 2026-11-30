@@ -20,11 +20,50 @@ These firmware images were cloned only into ignored build/research folders on th
 
 The original read-only parser is Research/firmware_metadata.py. It only inspects header metadata and has synthetic tests. Its documented field layouts are limited to inspected package headers and should not be assumed universal.
 
-## Why not dump or rebuild a live firmware image
+## Actual connected Scarlett Solo firmware dumped successfully (Nov 30, 2026)
 
-A published USB firmware-update protocol is not a documented whole-flash readout or a guaranteed way to recover the exact installed firmware. Some devices permit version, config segment or status reads but protect executable flash. Writing, erasing, resetting to bootloader or guessing raw USB memory commands risks losing audio, bricking hardware or changing the USB interface without a recovery path.
+The public Linux Scarlett2 driver documents read-only USB flash commands:
+INFO_FLASH = 0x4000, INFO_SEGMENT = 0x4001, and READ_SEGMENT = 0x4005.
+The original implementation in USBControl/scarlett2_probe.c can now query flash
+partition metadata and read the explicitly named App_Upgrade partition.
 
-Do not invoke erase-firmware, reset-config, update or undocumented raw memory reads on an attached Scarlett as part of discovery. Only opt-in, read-only descriptors and supported documented status queries are within initial hardware discovery scope. Before adding firmware backup support to any adapter, verify a non-destructive readback capability from published hardware/vendor documentation and test it on supported devices with recovery procedures.
+The **physical Scarlett Solo 4th Gen (VID 1235, PID 8218, firmware 2452)** reported:
+
+| Segment | Name | Size | Read |
+| ---: | --- | ---: | --- |
+| 0 | App_Gold | 262144 bytes | No, preserved recovery firmware |
+| 1 | App_Upgrade | 262144 bytes | **Yes, read twice** |
+| 2 | App_Disk | 196608 bytes | No |
+| 3 | App_Env | 65536 bytes | No |
+| 4 | App_Settings | 262144 bytes | No |
+
+The **actual current firmware** App_Upgrade partition was saved at:
+~/Downloads/Scarlett-Solo-4th-Gen-Firmware-2452-App_Upgrade.bin
+
+SHA-256:
+46ab1298d11a524e46d7d9dd8914b0ac5485da0e21ed42fff62a064699e5b87d
+
+Independent reads of the exact same 262144-byte partition were byte-for-byte
+identical (cmp passed). The raw partition is not the same as a wrapped
+SCARLETT-format distributed firmware package. No recovery, settings, calibration
+or other flash segment was read or written, and no firmware flash, erase, reboot
+or device reset occurred.
+
+To inspect firmware with explicit read-only opt-in:
+
+    bash USBControl/build-probe.sh
+    build/scarlett2_probe 0x8218 --list-flash
+    build/scarlett2_probe 0x8218 --dump-firmware /private/new/output.bin
+
+These commands need vendor USB interface access, which may be held by Focusrite
+Control 2 or another app. Never forcibly detach an audio interface or overwrite
+an existing output file. The full USB dump procedure and validation are in
+USBControl/FIRMWARE-READBACK.md.
+
+The firmware image is stored privately on the owner's Mac, **not in GitHub**.
+The restrictive manufacturer firmware license is retained in research copies.
+The image has not been converted to compilable C++ source. It is an actual
+firmware partition, **not a complete whole-device flash backup**.
 
 ## Firmware-version compatibility rules
 

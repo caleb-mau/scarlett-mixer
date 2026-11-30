@@ -18,6 +18,9 @@ jobs:
         run: |
           bash Engine/test.sh
           python3 -m unittest discover -s Research -p 'test_*.py' -v
+      - name: Compile read-only USB device descriptor inspector
+        run: |
+          clang -std=c11 -Wall -Wextra -Werror -I/opt/homebrew/include/libusb-1.0             Research/usb_descriptors.c -L/opt/homebrew/lib -lusb-1.0             -o build/usb-descriptors
       - name: Build and test Stream Deck plugin
         run: |
           cd StreamDeck

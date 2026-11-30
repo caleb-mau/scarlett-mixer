@@ -127,3 +127,26 @@ A GoXLR-inspired SwiftUI Studio workspace is on the feature/goxlr-software-mixer
 - Read-only public firmware-header inspector: Research/firmware_metadata.py
 
 Local network control will use an authenticated event API. Network audio must use a real-time transport with timestamps, jitter handling and clock conversion, not UI WebSocket messages. Firmware images are not needed for normal software routing and are not bundled or decompiled by this project.
+
+
+## Reverse-engineering and real firmware USB readback (Nov 30, 2026)
+
+This project now has research and a real read-only firmware extraction
+implementation from a physical Scarlett Solo 4th Gen running firmware 2452.
+The retrieved App_Upgrade segment is 262144 bytes. Two direct USB reads
+matched SHA-256 exactly. The user's local file is under Downloads; **no
+proprietary firmware image or vendor decompiled code is tracked in Git**.
+
+- Full read-only procedure: USBControl/FIRMWARE-READBACK.md
+- Focusrite official Control 2 decomp, release feeds and embedded images:
+  docs/FOCUSRITE-CONTROL-2-APP-RESEARCH.md
+- Flash partition mapping, validation and license:
+  docs/FOCUSRITE-FIRMWARE-RESEARCH.md
+- Original testable embedded firmware manifest checker:
+  Research/focusrite_app_firmware_inventory.py
+- Read-only physical USB descriptor tool: Research/usb_descriptors.c
+
+To dump a supported Solo App_Upgrade partition, use the explicitly opt-in
+scarlett2_probe --list-flash or --dump-firmware commands. The firmware
+investigation does not add any automatic flash operations to the mixer
+application and does not make the real-time DSP graph depend on firmware.

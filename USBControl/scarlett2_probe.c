@@ -4,7 +4,7 @@
  * Written independently using the documented USB request IDs and payload
  * layout from the Linux snd-usb-audio Scarlett2 driver. No Linux code is
  * copied into this file. This program sends only INIT and GET_DATA requests.
- * It NEVER sends SET_DATA, SET_MIX, SAVE, or REBOOT.
+ * The --dump-firmware path sends only INIT, INFO_FLASH,\n * INFO_SEGMENT and READ_SEGMENT. It never erases/writes/reboots.
  *
  * Credit for protocol research: Geoffrey D. Bennett and contributors.
  * Linux reference: sound/usb/mixer_scarlett2.c (GPL-2.0).
@@ -15,11 +15,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <sys/stat.h>
 
 #define FOCUSRITE_VID 0x1235
 #define CMD_INIT_1 0x00000000u
 #define CMD_INIT_2 0x00000002u
 #define CMD_GET_DATA 0x00800000u
+#define CMD_INFO_FLASH 0x00004000u
+#define CMD_INFO_SEGMENT 0x00004001u
+#define CMD_READ_SEGMENT 0x00004005u
+#define FIRMWARE_MAX_BYTES (8u * 1024u * 1024u)
+#define FIRMWARE_MAX_CHUNK 1024u
 #define CONTROL_TIMEOUT 900
 
 static void le16(uint8_t *p, uint16_t v) {
@@ -48,10 +56,10 @@ static int sendCommand(Control *c, uint32_t command, uint16_t seq,
                        const uint8_t *body, uint16_t bodySize,
                        uint8_t *response, uint16_t responseSize) {
   uint8_t request[64]={0};
-  uint8_t received[256]={0};
+  uint8_t received[16+FIRMWARE_MAX_CHUNK]={0};
   unsigned char notify[64]={0};
   int notifyLength=0;
-  if(bodySize>48 || responseSize>240)return -1;
+  if(bodySize>48 || responseSize>FIRMWARE_MAX_CHUNK)return -1;
   le32(request,command);
   le16(request+4,bodySize);
   le16(request+6,seq);
@@ -173,21 +181,111 @@ static int writeMapped(Control *c,int productID,uint32_t firmware,const char *sp
   return -7;
 }
 
+
+/* Inspect public flash metadata without mutating USB config/flash state.
+ * Only the App_Upgrade segment is supported for readback. App_Gold is never
+ * selected or accessed; no erase/write/reset opcode exists in this path.
+ */
+static int firmwareSegment(Control *c, uint32_t *segment, uint32_t *size) {
+  uint8_t flash[16]={0};
+  if(sendCommand(c,CMD_INFO_FLASH,++c->sequence,NULL,0,flash,16)!=0)
+    return -1;
+  const uint32_t count=rd32(flash+4);
+  if(count<1 || count>5)return -2;
+  fprintf(stderr,"flash_segment_count=%u\n",count);
+  int found=0;
+  for(uint32_t n=0;n<count;n++){
+    uint8_t id[4]={0},info[24]={0};
+    le32(id,n);
+    if(sendCommand(c,CMD_INFO_SEGMENT,++c->sequence,id,4,info,24)!=0)
+      return -3;
+    char name[17]={0};
+    memcpy(name,info+8,16);
+    const uint32_t bytes=rd32(info);
+    fprintf(stderr,"segment=%u name=%s size=%u\n",n,name,bytes);
+    if(strcmp(name,"App_Upgrade")!=0)continue;
+    if(n==0 || bytes<4096 || bytes>FIRMWARE_MAX_BYTES ||
+       (bytes%4096)!=0)return -4;
+    *segment=n;
+    *size=bytes;
+    found++;
+  }
+  return found==1?0:-5;
+}
+
+static int dumpFirmware(Control *c,const char *output,int listOnly) {
+  uint32_t segment=0,total=0;
+  int result=firmwareSegment(c,&segment,&total);
+  if(result!=0){
+    fprintf(stderr,"firmware flash segment metadata error %d\n",result);
+    return 20;
+  }
+  printf("App_Upgrade segment=%u bytes=%u\n",segment,total);
+  if(listOnly)return 0;
+  if(!output || output[0]==0 || strlen(output)>900 ||
+     access(output,F_OK)==0) {
+    fprintf(stderr,"Refusing empty/too-long/existing output path\n");
+    return 21;
+  }
+  char partial[1024];
+  snprintf(partial,sizeof(partial),"%s.partial",output);
+  int fd=open(partial,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+  if(fd<0){perror("open partial");return 22;}
+  FILE *f=fdopen(fd,"wb");
+  if(!f){perror("fdopen");close(fd);unlink(partial);return 23;}
+  result=0;
+  for(uint32_t offset=0;offset<total;){
+    uint32_t length=total-offset;
+    if(length>FIRMWARE_MAX_CHUNK)length=FIRMWARE_MAX_CHUNK;
+    uint8_t request[12]={0},response[FIRMWARE_MAX_CHUNK]={0};
+    le32(request,segment);le32(request+4,offset);le32(request+8,length);
+    if(sendCommand(c,CMD_READ_SEGMENT,++c->sequence,
+       request,12,response,(uint16_t)length)!=0){
+      fprintf(stderr,"firmware read error at offset %u\n",offset);
+      result=24;break;
+    }
+    if(fwrite(response,1,length,f)!=length){
+      perror("write partial");
+      result=25;break;
+    }
+    offset+=length;
+    if((offset%65536)==0 || offset==total)
+      fprintf(stderr,"firmware_read=%u/%u\n",offset,total);
+  }
+  if(fflush(f)!=0)result=26;
+  if(fsync(fileno(f))!=0)result=27;
+  if(fclose(f)!=0)result=28;
+  if(result){unlink(partial);return result;}
+  if(link(partial,output)!=0){
+    perror("create final");
+    unlink(partial);return 29;
+  }
+  unlink(partial);
+  fprintf(stderr,"READ_ONLY_FIRMWARE_DUMP_COMPLETE %s %u bytes\n",output,total);
+  return 0;
+}
+
 int main(int argc,char **argv){
   const int session=(argc>1 && strcmp(argv[1],"--session")==0);
   const int productID=session?(argc>2?(int)strtol(argv[2],NULL,0):0x8218)
                              :(argc>1?(int)strtol(argv[1],NULL,0):0x8218);
   const char *setName=NULL;
+  const char *firmwareOutput=NULL;
+  int listFlash=0;
   int setValue=-1;
   if(session && argc<=3){
     // The USB interface stays claimed until stdin closes or a USB error occurs.
+  }else if(argc==3 && strcmp(argv[2],"--list-flash")==0){
+    listFlash=1;
+  }else if(argc==4 && strcmp(argv[2],"--dump-firmware")==0){
+    firmwareOutput=argv[3];
   }else if(argc==4 && strcmp(argv[2],"--set")==0){
     const char *eq=strchr(argv[3],'=');
     if(!eq){fprintf(stderr,"Expected --set key=value\\n");return 2;}
     setName=argv[3];
     setValue=atoi(eq+1);
   }else if(argc>2){
-    fprintf(stderr,"Usage: scarlett2_probe [product-id] [--set key=value]\\n");
+    fprintf(stderr,"Usage: scarlett2_probe [product-id] [--set key=value|--list-flash|--dump-firmware OUTPUT]\\n");
     return 2;
   }
   Control c={0};
@@ -247,6 +345,14 @@ int main(int argc,char **argv){
   printf("firmware=%u protocol=Scarlett2 interface=%d\n",
           firmware,c.interfaceNumber);
 
+  if(listFlash || firmwareOutput) {
+    if(productID!=0x8218 || firmware<2115) {
+      fprintf(stderr,"Flash readback supports only recognized Solo 4th Gen\n");
+      result=19;goto done;
+    }
+    result=dumpFirmware(&c,firmwareOutput,listFlash);
+    goto done;
+  }
   if(setName && (productID!=0x8218 || firmware<2115)){
     fprintf(stderr,"Writes permitted only on mapped Solo 4th Gen firmware.\\n");
     result=8;goto done;
