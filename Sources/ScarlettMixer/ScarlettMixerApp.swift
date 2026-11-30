@@ -49,6 +49,7 @@ struct ScarlettMixerApp: App {
 }
 
 private enum StudioPage: String, CaseIterable {
+    case studio = "Studio"
     case inputs = "Inputs"
     case mixer = "Mixer"
     case routing = "Routing"
@@ -59,6 +60,7 @@ private enum StudioPage: String, CaseIterable {
 
     var icon: String {
         switch self {
+        case .studio: "square.grid.2x2"
         case .inputs: "waveform.path"
         case .mixer: "slider.vertical.3"
         case .routing: "point.3.connected.trianglepath.dotted"
@@ -78,7 +80,7 @@ private struct MixerWindow: View {
     @State private var showNewGroup = false
     @State private var newGroupName = ""
     @State private var appSearch = ""
-    @State private var page: StudioPage = .mixer
+    @State private var page: StudioPage = .studio
 
     private var filteredApps: [RoutedApp] {
         router.apps.filter {
@@ -98,6 +100,8 @@ private struct MixerWindow: View {
                 topBar
                 ScrollView {
                     switch page {
+                    case .studio:
+                        ScarlettStudioWorkspace()
                     case .inputs:
                         ScarlettInputWorkspace()
                     case .mixer:
