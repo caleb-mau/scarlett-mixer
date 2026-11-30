@@ -1,0 +1,33 @@
+name: Device support request
+description: Propose a new audio device or correct an existing registry entry
+title: "[Device] "
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Exact manufacturer and model
+      placeholder: Focusrite Scarlett Solo 4th Gen
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Host platform
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Several platforms
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Actual capabilities and public references
+      description: USB VID/PID, inputs, outputs, sample rates, and published protocols. Never upload a serial number or firmware image.
+    validations:
+      required: true
+  - type: textarea
+    id: tested
+    attributes:
+      label: What has been physically tested?
