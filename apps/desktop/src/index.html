@@ -70,6 +70,9 @@
         <div class="stat"><div class="stat-top">ROUTING MODE <span>⤴</span></div><div class="stat-number tiny">COMPATIBILITY</div><div class="stat-foot">One destination per channel today</div></div>
       </div>
 
+      <div class="native-health"><span class="led" id="native-led"></span>
+        <span id="native-health-label">Starting native audio discovery…</span>
+        <span class="native-health-note">C++ SERVICE · LOCAL PROCESS</span></div>
       <section class="section" id="mixer-section">
         <div class="section-header">
           <div><div class="eyebrow section-eyebrow">01 / SOFTWARE CONSOLE</div><h2>Your mixer</h2><p>Independent channel levels, software mute, and the current output assignment.</p></div>
@@ -91,6 +94,19 @@
             </div>
             <div class="tip-panel"><div class="panel-heading">WHY SOFTWARE?</div><p>A logical channel doesn't have to become another macOS or Windows audio device. Create outputs only when another application actually needs one.</p></div>
           </aside>
+        </div>
+      </section>
+
+      <section class="section" id="native-graph-section">
+        <div class="section-header">
+          <div><div class="eyebrow section-eyebrow">02 / NATIVE AUDIO ENGINE</div><h2>Software routing graph</h2>
+          <p>Many-to-many sends in the new C++ engine. The graph can be configured now, but real-time capture and playback are not connected yet.</p></div>
+          <span class="tag caution" id="native-engine-status">NOT RENDERING AUDIO</span>
+        </div>
+        <div class="matrix-card">
+          <div class="matrix-scroll"><table id="native-routing-table"><thead><tr><th>SEND / SOURCE</th></tr></thead><tbody></tbody></table></div>
+          <div class="matrix-bottom"><span><i class="matrix-dot selected"></i> ENABLED <i class="matrix-dot"></i> DISABLED</span>
+          <span>Native graph state only. No PCM output or input yet.</span></div>
         </div>
       </section>
 
@@ -118,6 +134,11 @@
 
       <section class="section" id="devices-section">
         <div class="section-header"><div><div class="eyebrow section-eyebrow">05 / HARDWARE ABSTRACTION</div><h2>Device compatibility</h2><p>One standard software layer, optional deep hardware control through separately validated adapters.</p></div><span class="tag">OPEN ARCHITECTURE</span></div>
+        <div class="native-device-container">
+          <div class="panel-heading"><span class="panel-symbol">◈</span> OS AUDIO ENDPOINTS <span class="native-ep-count" id="native-count">DETECTING</span></div>
+          <p class="native-description">Read directly from your operating system, without reconnecting USB interfaces or installing extra drivers.</p>
+          <div id="native-device-list" class="native-device-list"><p class="empty compact-empty">Native service is starting.</p></div>
+        </div>
         <div class="adapter-grid">
           <div class="adapter"><div class="adapter-mark">USB</div><div><b>Generic system audio</b><p>Core Audio / WASAPI / PipeWire</p><span class="adapter-status">HOST BACKENDS IN DEVELOPMENT</span></div></div>
           <div class="adapter"><div class="adapter-mark accent-mark">S2</div><div><b>Focusrite Scarlett2</b><p>USB device control and state</p><span class="adapter-status" id="scarlett-adapter-status">CONNECT BACKEND TO VERIFY</span></div></div>

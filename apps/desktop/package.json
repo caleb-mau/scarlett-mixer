@@ -10,9 +10,10 @@
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
     "check": "node --check main.cjs && node --check preload.cjs && node --check src/renderer.js && npm test",
-    "pack:mac": "electron-builder --mac dir",
-    "pack:win": "electron-builder --win nsis",
-    "pack:linux": "electron-builder --linux AppImage"
+    "pack:mac": "npm run build:native && electron-builder --mac dir",
+    "pack:win": "npm run build:native && electron-builder --win nsis",
+    "pack:linux": "npm run build:native && electron-builder --linux AppImage",
+    "build:native": "node tools-build-native.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -30,7 +31,9 @@
       "bridge.cjs",
       "src/**/*",
       "package.json",
-      "assets/**/*"
+      "assets/**/*",
+      "native-host.cjs",
+      "tools-build-native.cjs"
     ],
     "asar": true,
     "mac": {
@@ -56,6 +59,12 @@
         "AppImage"
       ],
       "category": "Audio"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "../../build/native-host/stage/bin",
+        "to": "native-host/bin"
+      }
+    ]
   }
 }

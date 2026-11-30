@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         working-directory: apps/desktop
         run: npm ci
+      - name: Compile native audio host and run CTest
+        working-directory: apps/desktop
+        run: npm run build:native
       - name: Validate desktop application and IPC tests
         working-directory: apps/desktop
         run: npm run check

@@ -204,14 +204,157 @@ function render(online,state,error) {
   applyClass($("scarlett-adapter-status"),state.scarlettConnected,"verified");
   updateFaders(state);buildMatrix(state);buildScenes(state);buildPads(state);
 }
+let nativeGraphSignature="";
+let nativeDeviceSignature="";
+let nativeState=null;
+
+function drawNativeMatrix(graph) {
+  const table=$("native-routing-table");
+  const sources=graph.sources.map((s)=>s.name);
+  const buses=graph.buses.map((b)=>b.name);
+  const signature=JSON.stringify([sources,buses]);
+  if(signature!==nativeGraphSignature){
+    nativeGraphSignature=signature;
+    const head=table.querySelector("thead tr");
+    const body=table.querySelector("tbody");
+    head.replaceChildren(create("th",null,"DESTINATION / SOURCE"));
+    body.replaceChildren();
+    for(const source of sources)head.appendChild(create("th",null,source.toUpperCase()));
+    for(const bus of buses){
+      const row=create("tr");
+      const label=create("td");
+      label.append(create("span",null,bus),
+        create("small",null,"Independent software mix bus"));
+      row.appendChild(label);
+      for(const source of sources){
+        const td=create("td");
+        const button=create("button","matrix-radio native-cell-btn");
+        button.type="button";
+        button.dataset.bus=bus;
+        button.dataset.source=source;
+        button.appendChild(create("span"));
+        button.setAttribute("aria-label","Software send "+source+" to "+bus);
+        button.addEventListener("click",()=>{
+          const state=nativeState;
+          if(!state)return;
+          const srcIndex=state.graph.sources.findIndex((item)=>item.name===source);
+          const busIndex=state.graph.buses.findIndex((item)=>item.name===bus);
+          if(srcIndex<0||busIndex<0)return;
+          const level=state.graph.sends[srcIndex][busIndex];
+          controlNative({type:"send",source,bus,value:level>0?0:1});
+        });
+        td.appendChild(button);row.appendChild(td);
+      }
+      body.appendChild(row);
+    }
+  }
+  for(const button of table.querySelectorAll("button[data-source]")){
+    const srcIndex=graph.sources.findIndex((x)=>x.name===button.dataset.source);
+    const busIndex=graph.buses.findIndex((x)=>x.name===button.dataset.bus);
+    const gain=graph.sends[srcIndex]?.[busIndex]||0;
+    const enabled=gain>0;
+    applyClass(button,enabled,"selected");
+    button.setAttribute("aria-pressed",String(enabled));
+    button.title=button.dataset.source+" → "+button.dataset.bus+" ("+
+      Math.round(gain*100)+"% software send, not yet rendering PCM)";
+    button.disabled=button.dataset.source==="Chat"&&button.dataset.bus==="ChatMic";
+  }
+}
+
+function drawDevices(devices) {
+  const signature=JSON.stringify(devices);
+  if(signature===nativeDeviceSignature)return;
+  nativeDeviceSignature=signature;
+  const list=$("native-device-list");
+  list.replaceChildren();
+  $("native-count").textContent=devices.length+" ENDPOINT"+(devices.length===1?"":"S");
+  if(devices.length===0){
+    list.appendChild(create("p","empty compact-empty","No host audio endpoints detected."));
+    return;
+  }
+  const sorted=[...devices].sort((a,b)=>{
+    const score=(d)=>(d.defaultInput||d.defaultOutput?3:0)+
+      (/scarlett|focusrite/i.test(d.name)?2:0);
+    return score(b)-score(a)||a.name.localeCompare(b.name);
+  });
+  for(const device of sorted){
+    const card=create("div","native-device");
+    const head=create("div","native-device-header");
+    head.appendChild(create("div","native-device-icon",device.backend==="coreaudio"?"CA":
+      device.backend==="wasapi"?"WA":"AL"));
+    head.appendChild(create("div","native-device-title",device.name));
+    if(device.defaultInput||device.defaultOutput){
+      head.appendChild(create("span","native-device-default","DEFAULT"));
+    }
+    const meta=create("div","native-device-meta");
+    meta.append(create("span",null,"IN "+(device.inputChannels||"?")+
+      " · OUT "+(device.outputChannels||"?")));
+    meta.append(create("span",null,device.sampleRate?
+      Math.round(device.sampleRate)+" Hz":"Rate unknown"));
+    card.append(head,meta);
+    list.appendChild(card);
+  }
+}
+
+function renderNative(response) {
+  const ok=Boolean(response?.online);
+  applyClass($("native-led"),ok);
+  $("native-health-label").textContent=ok ?
+    "Native host connected: real OS devices discovered" :
+    "Native audio host offline: "+(response?.error||"not available");
+  $("native-engine-status").textContent=ok ?
+    "GRAPH ACTIVE · PCM NOT CONNECTED" : "NATIVE ENGINE OFFLINE";
+  if(!ok){
+    nativeState=null;
+    nativeGraphSignature="";
+    nativeDeviceSignature="";
+    $("native-routing-table").querySelector("tbody").replaceChildren();
+    $("native-device-list").replaceChildren(
+      create("p","empty compact-empty","Native service unavailable."));
+    $("native-count").textContent="OFFLINE";
+    return;
+  }
+  nativeState=response;
+  drawNativeMatrix(response.graph);
+  drawDevices(response.devices);
+  const scarlett=response.devices.find((d)=>
+    /scarlett|focusrite/i.test(d.name)&&d.inputChannels>0);
+  if(scarlett && !connected){
+    $("hardware-state").textContent="OS DEVICE FOUND";
+    $("sidebar-device").textContent=scarlett.name;
+    $("sidebar-device-status").textContent="Native Core Audio endpoint";
+    $("physical-device-name").textContent=scarlett.name;
+    $("physical-text").textContent="OS audio device present. USB controls offline.";
+    applyClass($("sidebar-led"),true);
+    applyClass($("physical-led"),true);
+    $("scarlett-adapter-status").textContent="OS DEVICE DETECTED · CONTROLS NOT ACTIVE";
+    applyClass($("scarlett-adapter-status"),false,"verified");
+  }
+}
+async function controlNative(command) {
+  try{
+    await window.mixspan.nativeCommand(command);
+    await refresh();
+  }catch(error){showError(error);}
+}
 async function refresh(){
   if(loading)return;
   loading=true;
-  try {
-    const result=await window.mixspan.state();
-    render(result.online,result.state||null,result.error||"");
-  } catch(e){render(false,null,e.message||"Connection failed");}
-  finally{loading=false;}
+  try{
+    const [legacy,native]=await Promise.allSettled([
+      window.mixspan.state(),
+      window.mixspan.nativeState()
+    ]);
+    if(legacy.status==="fulfilled"){
+      render(legacy.value.online,legacy.value.state||null,legacy.value.error||"");
+    }else{
+      render(false,null,legacy.reason?.message||"Legacy backend unavailable");
+    }
+    if(native.status==="fulfilled")renderNative(native.value);
+    else renderNative({online:false,error:native.reason?.message});
+  }catch(error){
+    showError(error);
+  }finally{loading=false;}
 }
 for(const button of document.querySelectorAll(".nav-item[data-view]")){
   button.addEventListener("click",()=>{

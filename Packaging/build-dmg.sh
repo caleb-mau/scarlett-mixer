@@ -52,7 +52,7 @@ for this independently developed app. Do not disable System
 Integrity Protection.
 
 Official project source and releases:
-https://github.com/caleb-mau/scarlett-mixer
+https://github.com/caleb-media-studio/mixspan
 EOF
 
 # Reproducible compressed read-only DMG. Signing an image does not
