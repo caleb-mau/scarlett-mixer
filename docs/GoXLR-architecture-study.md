@@ -42,3 +42,17 @@ The existing Scarlett Mixer v0.3.3 engine's per-app output routing accepts one d
 GoXLR-on-Linux reverse engineered hardware protocol: https://github.com/GoXLR-on-Linux/goxlr-utility
 
 This research is for interoperability and independent design. Scarlett Mixer remains an unofficial application not affiliated with GoXLR or Focusrite.
+
+## Follow-up: the deeper GoXLR executable study in macOS Downloads
+
+Located at `/Users/caleb/Downloads/goxlr-main-analysis/` and preserved separately as `GoXLR-main-exe-reverse-engineering.zip`. Inspected its own `README.md`, `reconstructed.cpp`, `rtti-classes.csv`, `usb-api-function-slots.csv`, and its `embedded-svg/` directory.
+
+This corpus is more detailed than the earlier extracted installer artwork. It includes:
+- **172** unique embedded SVG byte sequences (some may be incomplete or malformed); useful as *layout and control interaction references*, not assets to copy into our app.
+- Approximately **1,300** C++ RTTI name occurrences, identifying `VirtualMixer`, `VirtualFaderMix`, `ChannelMixer`, `RoutingConfig`, `RoutingTable`, `FaderStrip`, `FaderMeter`, and `FaderStripMini`.
+- **63** observed dynamically resolved USB API slots, including `TUSBAUDIO_RegisterPnpNotification`, `TUSBAUDIO_RegisterDeviceNotification`, `TUSBAUDIO_ReadDeviceNotification`, device enumeration, open/close, sample rate, volume/mute and DSP property access.
+- A bounded reconstruction of USB DLL loading and **two event-handler** methods. In the `RoutingTable_on_event` pseudocode, the handler reacts to an object identity and asks another function to refresh routing state. This is evidence of an event-oriented application update mechanism, **not** proof of an audio-processing thread implementation.
+
+**Do not call this a complete source decompilation.** Its `reconstructed.cpp` has only 62 lines and is explicitly *not compilable*, with unknown fields marked; the `disassembly.asm.gz` is a linear disassembly and could include data decoded as instructions. The evidence does not reveal the full proprietary routing graph, processing algorithm, or runtime thread model.
+
+Engineering implication: Use event-driven/macOS Core Audio device-change notifications for the USB connection and audio source graph. Avoid needless USB interface reopen/poll cycles; keep the hardware-control session persistent. Keep real-time mixer processing separate from SwiftUI view refreshes. Present a large on-screen software mixer with original fader/meters, a true routing matrix once multi-send outputs exist, and one visible physical Scarlett interface.
