@@ -14,6 +14,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Test universal software audio routing engine
+        run: |
+          bash Engine/test.sh
+          python3 -m unittest discover -s Research -p 'test_*.py' -v
       - name: Build and test Stream Deck plugin
         run: |
           cd StreamDeck

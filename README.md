@@ -112,3 +112,18 @@ A distributable signed disk image is built and available in the GitHub releases.
 The application, USB helpers and DMG use Caleb Media Studio LLC's Apple Developer ID Application signature with hardened runtime and Apple timestamp. The pkg installer remains unsigned because a separate Developer ID Installer certificate is not installed. The release has not been notarized and Mac Gatekeeper may request manual approval. No System Integrity Protection changes are recommended.
 
 Packaging scripts in the Packaging folder can reproduce the app bundle, optional-driver installer, signed disk image, Stream Deck package and SHA-256 manifests.
+
+## Universal software audio workstation (prototype)
+
+The existing Scarlett Mixer app is growing into an independent hardware-agnostic workstation. Any physical audio device recognized by macOS, Windows or Linux can become a source or destination through a platform-specific backend. Scarlett and Focusrite devices receive optional extra control features via validated USB protocol adapters; the standard class-compliant audio driver remains the physical PCM path.
+
+A GoXLR-inspired SwiftUI Studio workspace is on the feature/goxlr-software-mixer branch. The new original C++20 Engine/MatrixEngine.hpp core implements true many-to-many software sends for Monitor, Broadcast, Chat Mic and Recorder, and its independent unit tests pass. **This matrix is not yet wired to the app's live Core Audio bridge or OBS capture endpoints.** Do not confuse the tested DSP algorithm with a complete released system.
+
+- Full architecture: docs/UNIVERSAL-AUDIO-WORKSTATION.md
+- GoXLR Ghidra evidence: docs/GOXLR-GHIDRA-RESEARCH.md
+- Focusrite firmware metadata and safety: docs/FOCUSRITE-FIRMWARE-RESEARCH.md
+- Native hardware adapter contract: Hardware/DeviceAdapter.hpp
+- Original standalone matrix test: Engine/test.sh
+- Read-only public firmware-header inspector: Research/firmware_metadata.py
+
+Local network control will use an authenticated event API. Network audio must use a real-time transport with timestamps, jitter handling and clock conversion, not UI WebSocket messages. Firmware images are not needed for normal software routing and are not bundled or decompiled by this project.
