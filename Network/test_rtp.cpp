@@ -57,6 +57,20 @@ int main() {
   assert(!decodeHeader(broken.data(),size,2));
   assert(!decodeHeader(encoded.data(),size-1,2));
 
+  // Rounding just below positive full scale must not wrap to -32768.
+  std::array<float, 4> edge{std::nextafter(1.0f, 0.0f), 0.99999f,
+                            -1.0f, 1.0f};
+  std::array<float, 4> edgeDecoded{};
+  const auto edgeSize = encodeL16(encoded.data(), encoded.size(),
+                                  edge.data(), 4, 1, 1, 0, ssrc);
+  const auto edgeView = decodeHeader(encoded.data(), edgeSize, 1);
+  assert(edgeView);
+  assert(decodeL16(*edgeView, edgeDecoded.data(), edgeDecoded.size(), 1));
+  assert(edgeDecoded[0] == 32767.0f / 32768.0f);
+  assert(edgeDecoded[1] == 32767.0f / 32768.0f);
+  assert(edgeDecoded[2] == -1.0f);
+  assert(edgeDecoded[3] == 32767.0f / 32768.0f);
+
   // Reorder packets arriving 101,100,102 without an audio-thread lock.
   JitterBuffer reordering(2,8,3);
   std::size_t n1=0,n2=0,n3=0;
