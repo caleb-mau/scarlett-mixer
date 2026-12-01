@@ -126,3 +126,20 @@ Most 8-KiB windows of the recovered firmware image have approximately
 is established. Until the XMOS code/data boundaries and actual CPU variant
 are independently verified, arbitrary XCore disassembly must not be treated
 as confirmed device-side USB-command handlers.
+
+## Expanded full host decompilation export
+
+The local symbol pass was expanded to all 1579 indexed vendor functions. The
+Ghidra project now has 1579 functions with recovered C++ class/method names.
+Of these, 1578 generated Ghidra C-like pseudocode successfully. One unrelated
+third-generation device emulation method (deferredSaveToFlashEmulation at
+0x100139f30) exceeded both the normal 12-second and extended 90-second
+decompilation budgets. Its symbol and function are recovered, but its full
+body is not yet available as C pseudocode. The local INDEX.tsv explicitly
+marks this failure. Further original app functions outside the 1579-function
+selected index are not claimed as recovered.
+
+Ghidra's reconstructed code may still contain param_1, uVar and indirect
+function pointer calls; these are not original C++ identifiers or types.
+The newly written USBControl C++ source is the readable, compilable
+cleanroom equivalent for the verified subset of protocol behavior.
