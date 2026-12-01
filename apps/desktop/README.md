@@ -28,3 +28,9 @@ The CMS GitHub workflow mixspan-packages.yml packages unsigned experimental inst
 Successful packages are not proof of fully working hardware routing. Windows installers are unsigned, and CI Mac packages are neither Developer ID signed nor notarized. Treat CI artifacts as experimental until testing and signing are complete.
 
 The native service caches physical and virtual device discovery for about 15 seconds between UI status refreshes, avoiding repeated full Core Audio/WASAPI/ALSA scans. The Devices screen provides a manual Refresh button. No additional USB interface claim is made by refresh.
+
+## Alpha 3 change
+
+The native C++ graph is now the primary mixer's control source when the old Scarlett compatibility service is offline. Independent fader gain/mute, the graph send matrix, native device inventory, and mic monitor selection work without SwiftUI.
+
+Native graph settings persist across app restarts in a validated userData JSON file. Graph restoration never starts a microphone, changes phantom power, flashes firmware or opens an audio stream. Physical capture remains explicit opt-in, and app PCM capture / independent virtual outputs are still unfinished.
