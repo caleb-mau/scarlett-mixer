@@ -241,7 +241,8 @@ function drawNativeMatrix(graph) {
           const busIndex=state.graph.buses.findIndex((item)=>item.name===bus);
           if(srcIndex<0||busIndex<0)return;
           const level=state.graph.sends[srcIndex][busIndex];
-          controlNative({type:"send",source,bus,value:level>0?0:1});
+          const safeGain=source==="Mic"&&bus==="Monitor"?0.15:1;
+          controlNative({type:"send",source,bus,value:level>0?0:safeGain});
         });
         td.appendChild(button);row.appendChild(td);
       }
@@ -296,6 +297,75 @@ function drawDevices(devices) {
   }
 }
 
+let monitorStreamsSignature="";
+
+function refreshMonitorChannelOptions() {
+  const select=$("monitor-capture");
+  const channel=$("monitor-input-channel");
+  const chosen=nativeState?.streams?.capture?.find(
+    (x)=>String(x.index)===select.value);
+  const local=nativeState?.devices?.find((x)=>
+    x.name===chosen?.name&&x.inputChannels>0);
+  const count=Math.min(32,Math.max(1,chosen?.channels||local?.inputChannels||2));
+  const preferred=/^Scarlett Solo 4th Gen$/i.test(chosen?.name||"")?1:0;
+  const previous=Number(channel.value);
+  channel.replaceChildren();
+  for(let i=0;i<count;i++){
+    const option=create("option",null,"Channel "+(i+1));
+    option.value=String(i);
+    channel.appendChild(option);
+  }
+  channel.value=String(Number.isInteger(previous)&&previous>=0&&previous<count?
+    previous:Math.min(preferred,count-1));
+}
+
+function renderMonitor(response) {
+  const streams=response?.streams||{capture:[],playback:[]};
+  const graph=response?.graph;
+  const active=Boolean(graph?.monitoring?.active);
+  const source=$("monitor-capture");
+  const output=$("monitor-playback");
+  const channel=$("monitor-input-channel");
+  const toggle=$("monitor-toggle");
+  const signature=JSON.stringify([streams.capture,streams.playback]);
+  if(signature!==monitorStreamsSignature){
+    monitorStreamsSignature=signature;
+    const oldCapture=source.value,oldOutput=output.value;
+    source.replaceChildren();output.replaceChildren();
+    const addOption=(select,entry)=>{
+      const option=create("option",null,entry.name+
+        (entry.default?" (system default)":""));
+      option.value=String(entry.index);
+      select.appendChild(option);
+    };
+    for(const entry of streams.capture)addOption(source,entry);
+    for(const entry of streams.playback)addOption(output,entry);
+    const best=(items,prior)=>
+      items.some((x)=>String(x.index)===prior)?prior:
+      String((items.find((x)=>/^Scarlett Solo 4th Gen$/i.test(x.name))||
+        items.find((x)=>x.default)||items[0])?.index??"");
+    source.value=best(streams.capture,oldCapture);
+    output.value=best(streams.playback,oldOutput);
+    refreshMonitorChannelOptions();
+  }
+  const available=Boolean(response?.online&&streams.capture?.length&&
+    streams.playback?.length&&!streams.error);
+  source.disabled=!available||active;
+  output.disabled=!available||active;
+  channel.disabled=!available||active;
+  toggle.disabled=!available;
+  toggle.textContent=active?"STOP MONITOR":"START MONITOR";
+  applyClass(toggle,active,"monitor-running");
+  $("monitor-status").textContent=active?"LIVE HARDWARE MONITOR":"OFF BY DEFAULT";
+  applyClass($("monitor-status"),active,"monitor-live-status");
+  $("monitor-advice-text").textContent=active?
+    "Real microphone capture is active. A software input is being processed to your selected physical output. Stop monitoring to prevent feedback.":
+    "Software monitoring is off. Use headphones. You must confirm before capturing a microphone and routing it to a physical output.";
+  if(streams.error&&!active){
+    $("monitor-advice-text").textContent="Native device discovery: "+streams.error;
+  }
+}
+
 function renderNative(response) {
   const ok=Boolean(response?.online);
   applyClass($("native-led"),ok);
@@ -303,7 +373,9 @@ function renderNative(response) {
     "Native host connected: real OS devices discovered" :
     "Native audio host offline: "+(response?.error||"not available");
   $("native-engine-status").textContent=ok ?
-    "GRAPH ACTIVE · PCM NOT CONNECTED" : "NATIVE ENGINE OFFLINE";
+    (response.graph?.monitoring?.active?
+      "MIC MONITOR ACTIVE · VIRTUAL OUTPUTS NOT LIVE":
+      "GRAPH READY · PCM MONITOR OFF") : "NATIVE ENGINE OFFLINE";
   if(!ok){
     nativeState=null;
     nativeGraphSignature="";
@@ -312,11 +384,13 @@ function renderNative(response) {
     $("native-device-list").replaceChildren(
       create("p","empty compact-empty","Native service unavailable."));
     $("native-count").textContent="OFFLINE";
+    renderMonitor({online:false,streams:{capture:[],playback:[]}});
     return;
   }
   nativeState=response;
   drawNativeMatrix(response.graph);
   drawDevices(response.devices);
+  renderMonitor(response);
   const scarlett=response.devices.find((d)=>
     /scarlett|focusrite/i.test(d.name)&&d.inputChannels>0);
   if(scarlett && !connected){
@@ -366,6 +440,36 @@ for(const button of document.querySelectorAll(".nav-item[data-view]")){
   });
 }
 $("retry-connection").addEventListener("click",()=>refresh());
+$("monitor-capture").addEventListener("change",()=>refreshMonitorChannelOptions());
+$("monitor-toggle").addEventListener("click",async()=>{
+  if(!nativeState?.online)return;
+  if(nativeState.graph?.monitoring?.active){
+    await controlNative({type:"monitorStop"});
+    return;
+  }
+  const captureIndex=Number($("monitor-capture").value);
+  const playbackIndex=Number($("monitor-playback").value);
+  const inputChannel=Number($("monitor-input-channel").value);
+  const confirmed=window.confirm(
+    "Start LIVE software microphone monitoring?\\n\\n"+
+    "Your selected physical input will be captured and played into the selected "+
+    "physical output. This can cause loud feedback if speakers are nearby. "+
+    "Use headphones and turn hardware direct-monitoring off to avoid echo. "+
+    "If the Mic to Monitor send is off, MixSpan will enable it at a conservative 15% level.");
+  if(!confirmed)return;
+  try{
+    const micIndex=nativeState.graph.sources.findIndex((x)=>x.name==="Mic");
+    const monitorIndex=nativeState.graph.buses.findIndex((x)=>x.name==="Monitor");
+    const previous=nativeState.graph.sends[micIndex]?.[monitorIndex]||0;
+    if(previous===0){
+      await window.mixspan.nativeCommand({type:"send",source:"Mic",bus:"Monitor",value:.15});
+    }
+    await window.mixspan.nativeCommand({
+      type:"monitorStart",captureIndex,playbackIndex,inputChannel
+    });
+    await refresh();
+  }catch(error){showError(error);await refresh();}
+});
 $("docs-link").addEventListener("click",()=>window.mixspan.docs());
 refresh();
 setInterval(refresh,1600);

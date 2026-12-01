@@ -14,3 +14,9 @@ Packaging scripts:
 - npm run pack:linux makes an AppImage on Linux.
 
 These are packaging capabilities, not claims that native audio routing works on every OS. Complete releases will need native backends, signal-path tests and signing.
+
+## Opt-in native monitor
+
+The real-time native host includes a duplex microphone-monitor proof of concept using miniaudio, with the original MatrixEngine processing its first physical PCM stream. The Electron GUI has capture device, playback device and physical channel selectors plus a confirmation gate before enabling output.
+
+Live monitoring is disabled by default. Code builds and device enumeration have been tested, but real microphone listening and performance tests remain pending. Only the Monitor bus is currently rendered to hardware. Other graph buses exist as state but are not yet published as independent virtual capture endpoints.

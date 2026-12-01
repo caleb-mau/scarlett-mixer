@@ -1,4 +1,5 @@
 #include "DeviceInventory.hpp"
+#include "RealtimeMonitor.hpp"
 #include "../Engine/MatrixEngine.hpp"
 
 #include <array>
@@ -24,7 +25,7 @@ constexpr auto busNames = std::array{"Monitor", "Broadcast", "ChatMic", "Recorde
 static_assert(sourceNames.size() == audio::N);
 static_assert(busNames.size() == audio::M);
 
-std::string quoted(const std::string &value) {
+std::string jsonString(const std::string &value) {
   std::ostringstream out;
   out << '"';
   for (unsigned char c : value) {
@@ -56,9 +57,9 @@ std::string devicesJson() {
   for (std::size_t i = 0; i < devices.size(); ++i) {
     if (i) out << ',';
     const auto &d = devices[i];
-    out << "{\"id\":" << quoted(d.id)
-        << ",\"name\":" << quoted(d.name)
-        << ",\"backend\":" << quoted(d.backend)
+    out << "{\"id\":" << jsonString(d.id)
+        << ",\"name\":" << jsonString(d.name)
+        << ",\"backend\":" << jsonString(d.backend)
         << ",\"inputChannels\":" << d.inputChannels
         << ",\"outputChannels\":" << d.outputChannels
         << ",\"sampleRate\":" << d.nominalSampleRate
@@ -91,13 +92,14 @@ bool parseLevel(const std::string &text, float &out) {
 
 struct ControlService {
   audio::MatrixEngine engine;
+  mixspan::RealtimeMonitor monitor;
   std::array<std::array<float, audio::M>, audio::N> sends{};
   std::array<float, audio::N> sourceGains{};
   std::array<float, audio::M> busGains{};
   std::array<bool, audio::N> sourceMuted{};
   std::array<bool, audio::M> busMuted{};
 
-  ControlService() {
+  ControlService() : monitor(engine) {
     sourceGains.fill(1);
     busGains.fill(1);
     for (const auto index : {1, 2, 3, 4, 5, 6}) {
@@ -113,16 +115,23 @@ struct ControlService {
     // A future live engine must use its actual render callback instead.
     std::array<audio::Input, audio::N> inputs{};
     std::array<audio::Output, audio::M> outputs{};
-    (void)engine.render(inputs, outputs, 0);
+    if (!monitor.active()) (void)engine.render(inputs, outputs, 0);
   }
 
   std::string state() const {
     std::ostringstream out;
-    out << "{\"ok\":true,\"engine\":\"MixSpan MatrixEngine\",\"processingActive\":false,"
-           "\"audioCaptureActive\":false,\"sources\":[";
+    const bool audioActive = monitor.active();
+    out << "{\"ok\":true,\"engine\":\"MixSpan MatrixEngine\",\"processingActive\":"
+        << (audioActive ? "true" : "false")
+        << ",\"audioCaptureActive\":" << (audioActive ? "true" : "false")
+        << ",\"monitoring\":{\"active\":" << (audioActive ? "true" : "false")
+        << ",\"sampleRate\":" << monitor.sampleRate()
+        << ",\"captureChannels\":" << monitor.captureChannels()
+        << ",\"inputChannel\":" << monitor.activeChannel()
+        << "},\"sources\":[";
     for (std::size_t i = 0; i < audio::N; ++i) {
       if (i) out << ',';
-      out << "{\"name\":" << quoted(sourceNames[i])
+      out << "{\"name\":" << jsonString(sourceNames[i])
           << ",\"gain\":" << sourceGains[i]
           << ",\"muted\":" << (sourceMuted[i] ? "true" : "false")
           << "}";
@@ -130,7 +139,7 @@ struct ControlService {
     out << "],\"buses\":[";
     for (std::size_t b = 0; b < audio::M; ++b) {
       if (b) out << ',';
-      out << "{\"name\":" << quoted(busNames[b])
+      out << "{\"name\":" << jsonString(busNames[b])
           << ",\"gain\":" << busGains[b]
           << ",\"muted\":" << (busMuted[b] ? "true" : "false")
           << ",\"peak\":" << engine.peak(static_cast<Bus>(b)) << "}";
@@ -149,6 +158,31 @@ struct ControlService {
     return out.str();
   }
 
+  std::string streamDevices() {
+    std::string error;
+    const auto capture = monitor.captureDevices(error);
+    const auto playback = monitor.playbackDevices(error);
+    std::ostringstream out;
+    out << "{\"ok\":true,\"capture\":[";
+    for (std::size_t i = 0; i < capture.size(); ++i) {
+      if (i) out << ',';
+      out << "{\"index\":" << capture[i].index
+          << ",\"name\":" << jsonString(capture[i].name)
+          << ",\"default\":" << (capture[i].isDefault ? "true" : "false")
+          << ",\"channels\":" << capture[i].nativeChannels << "}";
+    }
+    out << "],\"playback\":[";
+    for (std::size_t i = 0; i < playback.size(); ++i) {
+      if (i) out << ',';
+      out << "{\"index\":" << playback[i].index
+          << ",\"name\":" << jsonString(playback[i].name)
+          << ",\"default\":" << (playback[i].isDefault ? "true" : "false")
+          << ",\"channels\":" << playback[i].nativeChannels << "}";
+    }
+    out << "],\"error\":" << jsonString(error) << "}";
+    return out.str();
+  }
+
   std::string execute(const std::string &line) {
     std::istringstream words(line);
     std::string opcode, target, destination, number, unexpected;
@@ -156,7 +190,44 @@ struct ControlService {
     if (opcode == "PING") return "{\"ok\":true,\"service\":\"mixspan-audio-host\"}";
     if (opcode == "DEVICES") return devicesJson();
     if (opcode == "STATE") return state();
-    if (opcode == "QUIT") return "{\"ok\":true,\"quitting\":true}";
+    if (opcode == "STREAM_DEVICES") return streamDevices();
+    if (opcode == "MONITOR_STOP") {
+      monitor.stop();
+      applyPending();
+      return "{\"ok\":true,\"monitoring\":false}";
+    }
+    if (opcode == "MONITOR_START") {
+      std::string captureText, playbackText, channelText;
+      if (!(words >> captureText >> playbackText >> channelText) ||
+          (words >> unexpected)) {
+        return "{\"ok\":false,\"error\":\"Expected capture, playback and channel indices\"}";
+      }
+      auto parseIndex = [](const std::string &part, unsigned &number) {
+        if (part.empty() || part.size() > 3) return false;
+        unsigned value = 0;
+        for (const char digit : part) {
+          if (digit < '0' || digit > '9') return false;
+          value = value * 10U + static_cast<unsigned>(digit - '0');
+        }
+        if (value > 255) return false;
+        number = value;
+        return true;
+      };
+      unsigned cap = 0, play = 0, channel = 0;
+      if (!parseIndex(captureText, cap) || !parseIndex(playbackText, play) ||
+          !parseIndex(channelText, channel) || channel >= 32) {
+        return "{\"ok\":false,\"error\":\"Invalid monitor device indices\"}";
+      }
+      std::string error;
+      if (!monitor.start(cap, play, channel, error)) {
+        return "{\"ok\":false,\"error\":" + jsonString(error) + "}";
+      }
+      return "{\"ok\":true,\"monitoring\":true}";
+    }
+    if (opcode == "QUIT") {
+      monitor.stop();
+      return "{\"ok\":true,\"quitting\":true}";
+    }
     if (!(words >> target)) return "{\"ok\":false,\"error\":\"Missing target\"}";
     if (!(words >> destination >> number) || (words >> unexpected)) {
       return "{\"ok\":false,\"error\":\"Expected operation target destination value\"}";
@@ -192,7 +263,8 @@ struct ControlService {
       case Command::Kind::BusGain: busGains[cmd.bus] = level; break;
       case Command::Kind::BusMute: busMuted[cmd.bus] = level != 0; break;
     }
-    return "{\"ok\":true,\"appliedToGraph\":true,\"processingActive\":false}";
+    return std::string("{\"ok\":true,\"appliedToGraph\":true,\"processingActive\":") +
+           (monitor.active() ? "true}" : "false}");
   }
 };
 
@@ -210,6 +282,10 @@ int selfTest() {
   if (service.execute("BUS_GAIN - Broadcast 0.6").find("\"ok\":true") ==
       std::string::npos) return 6;
   if (service.state().find("\"processingActive\":false") == std::string::npos) return 7;
+  if (service.execute("MONITOR_START 999 999 0").find(R"("ok":false)") ==
+      std::string::npos) return 8;
+  if (service.execute("MONITOR_STOP").find(R"("ok":true)") ==
+      std::string::npos) return 9;
   std::cout << "{\"ok\":true,\"selfTest\":\"passed\",\"note\":\"No live PCM output\"}\n";
   return 0;
 }
@@ -217,12 +293,17 @@ int selfTest() {
 
 int main(int argc, char **argv) {
   if (argc != 2) {
-    std::cerr << "usage: mixspan-audio-host --list|--serve|--self-test\n";
+    std::cerr << "usage: mixspan-audio-host --list|--stream-devices|--serve|--self-test\n";
     return 2;
   }
   const std::string mode = argv[1];
   if (mode == "--list") {
     std::cout << devicesJson() << '\n';
+    return 0;
+  }
+  if (mode == "--stream-devices") {
+    ControlService service;
+    std::cout << service.streamDevices() << '\n';
     return 0;
   }
   if (mode == "--self-test") return selfTest();

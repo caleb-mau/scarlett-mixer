@@ -21,6 +21,17 @@ function nativeBinary({packaged=false,resourcesPath=process.resourcesPath||""}={
 function nativeCommand(data) {
   if (!data || typeof data !== "object") throw new TypeError("Invalid native control payload");
   const {type,source,bus,value} = data;
+  if (type === "monitorStop") return "MONITOR_STOP";
+  if (type === "monitorStart") {
+    const {captureIndex,playbackIndex,inputChannel} = data;
+    const valid = (n,max) => Number.isInteger(n) && n >= 0 && n <= max;
+    if (!valid(captureIndex,255) || !valid(playbackIndex,255) ||
+        !valid(inputChannel,31)) {
+      throw new RangeError("Invalid physical input, output or channel");
+    }
+    return "MONITOR_START " + captureIndex + " " +
+      playbackIndex + " " + inputChannel;
+  }
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric < 0 || numeric > 1) {
     throw new RangeError("Gain or mute must be finite and between 0 and 1");
@@ -132,11 +143,12 @@ class NativeHost {
     });
   }
   async snapshot() {
-    const [devices,graph] = await Promise.all([
+    const [devices,graph,streams] = await Promise.all([
       this.request("DEVICES"),
-      this.request("STATE")
+      this.request("STATE"),
+      this.request("STREAM_DEVICES")
     ]);
-    return {online:true,devices:devices.devices,graph};
+    return {online:true,devices:devices.devices,graph,streams};
   }
   stop() {
     const child=this.child;

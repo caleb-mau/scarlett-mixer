@@ -12,7 +12,7 @@ Use the audio hardware you already own. Treat USB interfaces, local applications
 
 - **Electron 45 desktop app** under apps/desktop, with native macOS launch and packaging tested. It displays real OS audio endpoints from the new native host and routes the compatibility mixer when available.
 - **Legacy Scarlett compatibility backend** under Sources, Bridge and USBControl. It currently exposes a local HTTP control API and basic USB controls for a tested Scarlett Solo 4th Gen on macOS.
-- **C++20 NativeHost service** that Electron launches automatically. The host enumerates audio endpoints via macOS Core Audio, Windows WASAPI, or Linux ALSA identities and manages the independent multibus graph. Live PCM audio is not connected.
+- **C++20 NativeHost service** that Electron launches automatically. The host enumerates audio endpoints via Core Audio, WASAPI or Linux ALSA identities, manages the multibus graph, and contains an opt-in miniaudio microphone-to-hardware Monitor path. That real-time monitor code is compiled and offline-tested but has not passed a live listening/latency test. Other PCM routes and independent virtual capture outputs remain incomplete.
 - **Public device registry** under adapters with a reviewable JSON capability schema and tested/experimental/planned status distinctions.
 - **Open hardware protocol research** and actual physical Scarlett USB App_Upgrade readback tools, with proprietary firmware retained only on the user's local machine.
 
@@ -32,7 +32,7 @@ This starts the real Electron UI. To control live faders, start the existing nat
     bash Engine/test.sh
     python3 scripts/check_registry.py
 
-The legacy SwiftUI application and installers remain available during migration. MixSpan Electron now discovers native audio endpoints without requiring SwiftUI, but its new native service does not yet capture or render PCM audio.
+The legacy SwiftUI application and installers remain available during migration. MixSpan Electron discovers native audio endpoints without SwiftUI, and has an explicit native mic monitor start/stop path; real hardware monitoring still needs live validation before use in production.
 
 ## Architecture
 

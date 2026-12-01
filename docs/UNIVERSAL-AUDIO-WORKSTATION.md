@@ -91,3 +91,11 @@ F. Add local peer discovery, opt-in authenticated control sockets, RTP audio, cl
 - https://docs.pipewire.org/page_module_rtp_source.html
 - https://github.com/geoffreybennett/linux-fcp
 - https://github.com/geoffreybennett/fcp-support
+
+## Implementation update (December 1, 2026)
+
+The new Electron main process now launches the standalone C++ NativeHost service over private stdio. macOS Core Audio, Windows WASAPI and Linux ALSA discovery modules are implemented and tested in CI. The native host also maintains the source-to-bus MatrixEngine state separately from the previous SwiftUI app. Its UI can show physical inputs/outputs and allow independent graph sends with an explicit not-rendering label.
+
+An initial real-time PCM path is implemented through pinned MIT-0 miniaudio: a manually selected physical microphone input channel can be captured in float32, routed through the Mic source and Monitor bus, and played to a selected physical stereo output when a user explicitly starts software monitoring. This is disabled by default and is not yet live-listening tested. The function does not publish the Broadcast or Chat Mic buses and does not automatically control hardware monitoring or phantom power.
+
+Never represent the presence of the prototype Monitor path as complete universal audio routing. The next engineering gates remain multi-source process capture, independent virtual capture sinks, clock drift handling, DSP, USB controls across more models, and network audio.

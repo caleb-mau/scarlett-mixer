@@ -1,7 +1,7 @@
 {
   "name": "mixspan-desktop",
   "productName": "MixSpan",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "private": true,
   "description": "MixSpan universal audio workspace",
   "main": "main.cjs",
@@ -43,7 +43,10 @@
       ],
       "category": "public.app-category.music",
       "hardenedRuntime": true,
-      "icon": "assets/MixSpan.icns"
+      "icon": "assets/MixSpan.icns",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MixSpan captures your selected audio input only when you explicitly start software monitoring. Monitoring is disabled by default."
+      }
     },
     "win": {
       "target": [
@@ -66,5 +69,6 @@
         "to": "native-host/bin"
       }
     ]
-  }
+  },
+  "author": "Caleb Media Studio LLC"
 }

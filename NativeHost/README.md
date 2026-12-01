@@ -32,3 +32,17 @@ Responses are JSON on stdout. Valid sources: Mic, Game, Chat, Music, Browser, Sy
 Use --list for actual OS audio device JSON and --self-test for the isolated software engine test.
 
 No vendor USB interface is claimed and no firmware, phantom power or hardware configuration writes are issued by this service. It does not yet handle PCM capture, physical output rendering, DSP effects or network audio.
+
+## Experimental live mic-to-hardware monitor (opt-in)
+
+MixSpan includes a native real-time full-duplex monitor based on miniaudio 0.11.26 and the original C++ MatrixEngine. It does **not** run when the desktop app starts.
+
+The native STREAM_DEVICES request enumerates actual capture and playback interfaces for the device picker. The native MONITOR_START capture-index playback-index input-channel request opens only the selected physical capture/playback pair, with float32 audio and nominal 48 kHz processing. Microphone input is routed through the Mic logical source and the Monitor bus. MONITOR_STOP closes the duplex hardware stream.
+
+The UI requires a specific manual Start action and an explicit feedback warning. If Mic to Monitor is disabled, it can set a conservative 15% send after user confirmation. Default monitoring is OFF.
+
+Example hardware setup: select Scarlett Solo 4th Gen as capture and playback and choose the channel carrying the XLR microphone (usually physical channel 2, zero-based index 1). The device may provide more channels than the shown microphone pair.
+
+Important limitations: the stream implementation has compiled and passed offline tests, but **no live microphone listening test has been performed on the user's machine yet**. It does not implement independent Broadcast/ChatMic virtual capture devices, process taps, microphone DSP effects, network audio, or the full hardware clock/latency test suite. Enabling a live microphone to speaker route can cause feedback: use headphones and keep hardware direct monitoring off when testing software monitoring. Do not assume the current hard clipping is a production-safe limiter.
+
+The implementation does not flash firmware or change Focusrite hardware configuration; all audio data is handled through the OS audio interface. The miniaudio source is included under its MIT-0 license in ThirdParty/miniaudio.

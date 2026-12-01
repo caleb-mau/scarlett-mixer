@@ -21,3 +21,11 @@ test("native executable location is fixed and platform-specific",()=>{
   assert.match(nativeBinary({packaged:true,resourcesPath:"/tmp/resource"}),
     /native-host[/\\]bin[/\\]mixspan-audio-host(?:\.exe)?$/);
 });
+
+test("physical monitoring requires explicit valid device and channel choice",()=>{
+  assert.equal(nativeCommand({type:"monitorStart",captureIndex:1,playbackIndex:3,inputChannel:1}),
+    "MONITOR_START 1 3 1");
+  assert.equal(nativeCommand({type:"monitorStop"}),"MONITOR_STOP");
+  assert.throws(()=>nativeCommand({type:"monitorStart",captureIndex:-1,playbackIndex:3,inputChannel:1}),RangeError);
+  assert.throws(()=>nativeCommand({type:"monitorStart",captureIndex:"1",playbackIndex:3,inputChannel:1}),RangeError);
+});
