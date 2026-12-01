@@ -1,0 +1,27 @@
+name: Firmware and device research unit tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Research/**"
+      - ".github/workflows/research-tests.yml"
+  pull_request:
+    paths:
+      - "Research/**"
+      - "docs/FOCUSRITE-FIRMWARE-RESEARCH.md"
+      - ".github/workflows/research-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  offline-research:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run research tests without hardware or firmware blobs
+        run: python3 -m unittest discover -s Research -p 'test_*.py' -v
