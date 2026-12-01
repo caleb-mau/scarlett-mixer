@@ -1,0 +1,60 @@
+{
+  "protocol": "oadc",
+  "version": "0.1",
+  "transactions": [
+    {
+      "operation": "HELLO",
+      "sequence": 1,
+      "request": {"protocol": "oadc", "major": 1, "minor": 0, "maxPayload": 4096},
+      "reply": {"status": "ok", "major": 1, "minor": 0, "maxPayload": 4096}
+    },
+    {
+      "operation": "MANIFEST_GET",
+      "sequence": 2,
+      "request": {"offset": 0, "limit": 16},
+      "reply": {
+        "status": "ok",
+        "revision": 7,
+        "device": {
+          "id": "examplelab.creator2",
+          "vendor": "ExampleLab (hypothetical)",
+          "model": "Creator 2",
+          "firmware": "0.1.0"
+        },
+        "features": ["events", "meters"],
+        "controls": [
+          {
+            "path": "/input/1/gain", "semantic": "gain_db",
+            "type": "number", "unit": "dB", "readable": true,
+            "writable": true, "notifiable": true,
+            "requiresConfirmation": false, "min": -60, "max": 12,
+            "step": 0.5
+          }
+        ],
+        "nextOffset": null
+      }
+    },
+    {
+      "operation": "CONTROL_READ",
+      "sequence": 3,
+      "request": {"path": "/input/1/gain"},
+      "reply": {
+        "status": "ok", "path": "/input/1/gain",
+        "value": 0.0, "revision": 7
+      }
+    },
+    {
+      "operation": "CONTROL_SET",
+      "sequence": 4,
+      "request": {
+        "path": "/input/1/gain",
+        "value": 3.0,
+        "expectedRevision": 7
+      },
+      "reply": {
+        "status": "ok", "path": "/input/1/gain",
+        "value": 3.0, "revision": 8
+      }
+    }
+  ]
+}

@@ -75,6 +75,55 @@ transaction capability and MUST NOT falsely claim atomicity.
 Status values: ok, unsupported, unauthorized, busy, invalid_value,
 unknown_control, conflict, version_mismatch, internal_error.
 
+### 4.1. Payload contract for the JSON prototype
+
+The following are version 0.1 examples of complete payload objects, excluding
+the 16-byte transport frame. Unknown top-level keys MUST be ignored by a 0.1
+decoder unless they conflict with an established field. Fields marked required
+below must be present. The status and revision apply to the particular device
+response, not to a promise of realtime stream timing.
+
+- HELLO request: {"protocol":"oadc","major":1,"minor":0,"maxPayload":4096}
+  HELLO response: {"status":"ok","major":1,"minor":0,"maxPayload":4096}.
+  A major-version mismatch must return ERROR with version_mismatch; do not
+  attempt to reinterpret packets from a future incompatible major version.
+- MANIFEST_GET request: {"offset":0,"limit":16}.
+  MANIFEST_GET reply: {"status":"ok","revision":7,"device":{...},
+  "features":[...],"controls":[...],"nextOffset":null}.
+  This is a PAGED response, not necessarily the entire manifest. Device
+  and features are repeated for simplicity. Device may return fewer controls
+  than limit to remain within negotiated payload size and must advance
+  nextOffset when more controls exist. Host loops until nextOffset is null.
+  If revision changes between pages, restart enumeration or return conflict.
+  limit must be 1..32 and offset a nonnegative integer. Both peers must
+  enforce the negotiated maxPayload; 1024 controls do not fit one frame.
+- CONTROL_READ request: {"path":"/input/1/gain"}.
+  Reply: {"status":"ok","path":"/input/1/gain","value":0.0,"revision":7}.
+  Returned value MUST match the advertised control type and unit.
+- CONTROL_SET request: {"path":"/input/1/gain","value":3.0,
+  "expectedRevision":7}. Reply: {"status":"ok","path":"/input/1/gain",
+  "value":3.0,"revision":8}. This operation is optional; the default is
+  unsupported. A conflicting revision returns ERROR conflict and MUST NOT
+  change the value. Authentication/authorization is external to these fields.
+- SUBSCRIBE request: {"paths":["/output/1/peak"],"maxRateHz":20}.
+  Reply: {"status":"ok","subscriptionId":1,"revision":7}.
+  Device may lower rate; actual rate must be declared. Event payload:
+  {"subscriptionId":1,"path":"/output/1/peak","value":-15.0,"revision":7}.
+  Subscriptions are optional, per-session and bounded.
+- ERROR payload: {"status":"unknown_control","message":"Unknown path",
+  "revision":7}. Error strings are for diagnostics, not machine logic.
+
+Every request/response pair MUST preserve its 32-bit sequence in the frame
+header; the device may send asynchronous EVENT with sequence zero. A host
+MUST validate the incoming operation, request sequence, size and payload type
+before changing device or application state. JSON values are UTF-8 and MUST
+not contain non-finite floats (NaN, Infinity). A write must not be considered
+successful until the device reply reports a committed value and revision.
+
+The example fixture in examples/exchange.json contains representative
+payloads for several operations. These wire shapes are provisional: an
+implementer must not market 0.1 as an approved interoperable standard.
+
 ## 5. Experimental USB vendor control framing
 
 Reference/OadcFrame.hpp is an experimental reliable-frame codec, independent
