@@ -7,17 +7,20 @@
   "main": "main.cjs",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test test/*.test.cjs",
-    "check": "node --check main.cjs && node --check preload.cjs && node --check src/renderer.js && npm test",
-    "pack:mac": "npm run build:native && electron-builder --mac dir",
-    "pack:win": "npm run build:native && electron-builder --win nsis",
-    "pack:linux": "npm run build:native && electron-builder --linux AppImage",
-    "build:native": "node tools-build-native.cjs"
+    "start": "npm run build:ts && electron .",
+    "test": "npm run build:ts && node --test test/*.test.cjs",
+    "check": "npm run build:ts && node --check src/renderer.js && node --test test/*.test.cjs",
+    "pack:mac": "npm run build:ts && npm run build:native && electron-builder --mac dir",
+    "pack:win": "npm run build:ts && npm run build:native && electron-builder --win nsis",
+    "pack:linux": "npm run build:ts && npm run build:native && electron-builder --linux AppImage",
+    "build:native": "node tools-build-native.cjs",
+    "build:ts": "tsc --project tsconfig.json"
   },
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "electron": "45.5.0",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "typescript": "^5.9.3"
   },
   "build": {
     "appId": "com.calebmau.mixspan",
@@ -34,7 +37,9 @@
       "assets/**/*",
       "native-host.cjs",
       "tools-build-native.cjs",
-      "graph-store.cjs"
+      "graph-store.cjs",
+      "dist/**/*",
+      "tsconfig.json"
     ],
     "asar": true,
     "mac": {

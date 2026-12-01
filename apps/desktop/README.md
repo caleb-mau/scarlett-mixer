@@ -34,3 +34,14 @@ The native service caches physical and virtual device discovery for about 15 sec
 The native C++ graph is now the primary mixer's control source when the old Scarlett compatibility service is offline. Independent fader gain/mute, the graph send matrix, native device inventory, and mic monitor selection work without SwiftUI.
 
 Native graph settings persist across app restarts in a validated userData JSON file. Graph restoration never starts a microphone, changes phantom power, flashes firmware or opens an audio stream. Physical capture remains explicit opt-in, and app PCM capture / independent virtual outputs are still unfinished.
+
+
+## Modular TypeScript main process and official Framer brand
+
+Electron's privileged control plane and its sandbox preload are now authored in strict TypeScript under apps/desktop/ts. See docs/architecture/ELECTRON-NATIVE-BOUNDARY.md for module responsibilities and the IPC security model. Compiled dist output is generated at build time and is not committed; the existing CJS entrypoints are short compatibility loaders.
+
+Run npm run build:ts before starting Electron, and npm run check for TypeScript plus regression tests. Packaging first builds TypeScript and then the C++ audio host. The actual UI in src/index.html / src/renderer.js was intentionally left unchanged during this migration so ongoing design work is not overwritten.
+
+The actual Framer double-M mark and palette tokens are mirrored in assets/brand with source notes. A downloaded MixSpan brand kit archive was not found on the Mac, so the Framer design remains the authoritative visual reference.
+
+For real developer-program and hardware testing paths, see docs/integrations/DEVELOPER-ACCESS.md.
