@@ -7,7 +7,7 @@ import struct
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from official_focusrite_protocol import (
     BIT_REVERSE_TABLE, HOST_COMMANDS, XMOS_TOOLS13_IMAGE_TAG,
-    build_flash_read_payload, command_id, dcp_command_id,
+    build_flash_read_payload, build_dcp_request_packet, command_id, dcp_command_id,
     decode_flash_read_payload, decode_xmos_flash_header, describe_command,
 )
 
@@ -31,6 +31,24 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(describe_command(0x3002), ("set_routes", True))
         self.assertEqual(describe_command(0x4005), ("flash_read", False))
         self.assertEqual(describe_command(0xF00000), None)
+
+    def test_exact_device_read_request_packet_offline(self):
+        request = build_flash_read_payload(1, 0, 1024)
+        framed = build_dcp_request_packet(4, 5, 1, request)
+        self.assertEqual(len(framed), 28)
+        self.assertEqual(framed.hex(), (
+            "054000000c0001000000000000000000"
+            "010000000000000000040000"
+        ))
+        self.assertEqual(framed[16:], request)
+
+    def test_dcp_header_validation(self):
+        for seq in (-1, 65536):
+            with self.assertRaises(ValueError):
+                build_dcp_request_packet(4, 5, seq)
+        for chunks in (-1, 256):
+            with self.assertRaises(ValueError):
+                build_dcp_request_packet(4, 5, 1, remaining_chunks=chunks)
 
     def test_flash_read_payload_exact_layout(self):
         expected = struct.pack("<III", 1, 2048, 1024)

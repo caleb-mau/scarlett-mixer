@@ -24,7 +24,7 @@ Focusrite packet dispatch encodes: command = ((category & 4095) << 12) | (index 
 
 USB control request: OUT type 0x21, request 2; IN type 0xA1, request 3; initialization IN type 0xA1, request 0. The request and response have a 16-byte header, check command ID and sequence; transfer code splits large transfers into chunks.
 
-The 12-byte NVM READ payload consists of **three little-endian uint32 fields**: segment index, byte offset, and requested length. The corresponding command ID is **0x4005**.
+An independent offline 16-byte DCP request header builder now reproduces command ID, payload size, TX sequence, reserved zeros and remaining-chunk byte as observed in the original app. It never opens any USB device.\n\nThe 12-byte NVM READ payload consists of **three little-endian uint32 fields**: segment index, byte offset, and requested length. The corresponding command ID is **0x4005**.
 
 ## Original Focusrite host command IDs
 

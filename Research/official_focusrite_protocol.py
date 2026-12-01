@@ -50,6 +50,30 @@ def describe_command(value: int) -> tuple[str, bool] | None:
     return None
 
 
+def build_dcp_request_packet(
+    category: int, index: int, sequence: int, payload: bytes = b"", remaining_chunks: int = 0
+) -> bytes:
+    """Build an offline example of Focusrite USBDevice::transferRequest framing.
+
+    This produces bytes IN MEMORY, not a USB transmission. The 16-byte
+    header was recovered from the official application's ARM64 code.
+    The second dword packs the 16-bit payload size and 16-bit TX sequence.
+    Byte 12 stores the number of chunks remaining after this one.
+    """
+    if not 0 <= sequence <= 0xFFFF:
+        raise ValueError("USB DCP sequence must fit in 16 bits")
+    if not 0 <= remaining_chunks <= 0xFF:
+        raise ValueError("remaining chunks must fit in 8 bits")
+    if not isinstance(payload, bytes) or len(payload) > 0xFFFF:
+        raise ValueError("payload must be bytes no longer than 65535")
+    header = struct.pack(
+        "<IHHIB3x", dcp_command_id(category, index),
+        len(payload), sequence, 0, remaining_chunks
+    )
+    assert len(header) == REQUEST_HEADER_LENGTH
+    return header + payload
+
+
 def build_flash_read_payload(segment: int, offset: int, requested_size: int) -> bytes:
     """Encode the 12-byte request used by DeviceBase::downloadNvm.
 
