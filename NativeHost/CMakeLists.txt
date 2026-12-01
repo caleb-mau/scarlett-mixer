@@ -42,3 +42,13 @@ add_executable(mixspan-rtp-spsc-test ../Network/test_spsc.cpp)
 target_include_directories(mixspan-rtp-spsc-test PRIVATE ../Network)
 target_link_libraries(mixspan-rtp-spsc-test PRIVATE Threads::Threads)
 add_test(NAME MixSpanRtpSpscTransportHandoff COMMAND mixspan-rtp-spsc-test)
+
+# Portable OADC draft frame codec conformance smoke test. This standard
+# proposal is entirely independent of vendor USB protocols and audio I/O.
+add_executable(mixspan-oadc-frame-test ../Standards/OADC/reference/test_oadc_frame.cpp)
+if(MSVC)
+  target_compile_options(mixspan-oadc-frame-test PRIVATE /W4 /WX)
+else()
+  target_compile_options(mixspan-oadc-frame-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME MixSpanOadcFrameConformance COMMAND mixspan-oadc-frame-test)
