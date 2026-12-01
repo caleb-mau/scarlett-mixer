@@ -2,9 +2,23 @@ name: MixSpan Desktop Packages
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Attach installers to existing alpha release
+        type: boolean
+        required: true
+        default: false
+      release_tag:
+        description: Existing MixSpan release tag
+        type: string
+        required: true
+        default: mixspan-v0.1.0-alpha.2
   push:
     tags:
       - "mixspan-v*"
+
+permissions:
+  contents: write
 
 jobs:
   package:
@@ -58,3 +72,18 @@ jobs:
             build/MixSpanElectron/*.AppImage
           if-no-files-found: error
           retention-days: 14
+      - name: Attach built installers to prerelease
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIXSPAN_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          shopt -s nullglob
+          files=(build/MixSpanElectron/*.dmg build/MixSpanElectron/*.zip build/MixSpanElectron/*.exe build/MixSpanElectron/*.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo 'No installer files found'
+            exit 2
+          fi
+          gh release upload "$MIXSPAN_RELEASE_TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Published ${#files[@]} installers to $MIXSPAN_RELEASE_TAG"
