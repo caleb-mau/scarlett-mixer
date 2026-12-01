@@ -2,9 +2,9 @@ name: MixSpan Electron
 on:
   push:
     branches: [main, feature/mixspan-electron]
-    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "NativeHost/**", "Engine/**", "Network/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
   pull_request:
-    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "NativeHost/**", "Engine/**", "Network/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
   workflow_dispatch:
 
 jobs:

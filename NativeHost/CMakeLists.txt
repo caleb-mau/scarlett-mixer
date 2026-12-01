@@ -29,3 +29,16 @@ add_test(NAME MixSpanNativeDeviceDiscovery COMMAND mixspan-audio-host --list)
 add_test(NAME MixSpanDuplexDeviceDiscovery COMMAND mixspan-audio-host --stream-devices)
 
 install(TARGETS mixspan-audio-host RUNTIME DESTINATION bin)
+
+
+# Portable pure-CPU RTP codec and packet reorder tests.
+add_executable(mixspan-rtp-test ../Network/test_rtp.cpp)
+target_include_directories(mixspan-rtp-test PRIVATE ../Network)
+add_test(NAME MixSpanRtpL16Codec COMMAND mixspan-rtp-test)
+
+# The real-time inter-thread ingress handoff is a bounded SPSC queue.
+find_package(Threads REQUIRED)
+add_executable(mixspan-rtp-spsc-test ../Network/test_spsc.cpp)
+target_include_directories(mixspan-rtp-spsc-test PRIVATE ../Network)
+target_link_libraries(mixspan-rtp-spsc-test PRIVATE Threads::Threads)
+add_test(NAME MixSpanRtpSpscTransportHandoff COMMAND mixspan-rtp-spsc-test)
