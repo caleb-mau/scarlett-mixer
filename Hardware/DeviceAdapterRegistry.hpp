@@ -78,23 +78,38 @@ class DeviceAdapterRegistry {
     return true;
   }
 
-  std::unique_ptr<DeviceControl> resolve(
-      const DeviceDescriptor &device) const {
-    // Unknown firmware is never guessed. Keep basic class-compliant
-    // audio usable, but no deep USB control is permitted.
-    if (device.firmwareVersion != 0) {
-      for (const auto &spec : specs_) {
-        if (device.vendorId==spec.vendorId &&
-            device.productId==spec.productId &&
-            device.firmwareVersion>=spec.minFirmware &&
-            device.firmwareVersion<=spec.maxFirmware) {
-          auto control=spec.create(device);
-          if (control)return control;
-          break;
-        }
+  enum class ResolutionStatus {
+    specialized, unrecognizedDevice, unknownFirmware,
+    unsupportedFirmware, factoryReturnedNull
+  };
+  struct Resolution {
+    std::unique_ptr<DeviceControl> control;
+    ResolutionStatus status;
+  };
+
+  // Resolution constructs a control object only; it does not open hardware.
+  Resolution resolveWithStatus(const DeviceDescriptor &device) const {
+    auto status = ResolutionStatus::unrecognizedDevice;
+    for (const auto &spec : specs_) {
+      if (device.vendorId != spec.vendorId ||
+          device.productId != spec.productId) continue;
+      if (device.firmwareVersion == 0) {
+        status = ResolutionStatus::unknownFirmware;
+        break;
       }
+      status = ResolutionStatus::unsupportedFirmware;
+      if (device.firmwareVersion < spec.minFirmware ||
+          device.firmwareVersion > spec.maxFirmware) continue;
+      auto control = spec.create(device);
+      if (control) return {std::move(control), ResolutionStatus::specialized};
+      status = ResolutionStatus::factoryReturnedNull;
+      break;
     }
-    return std::make_unique<GenericOsAudioControl>(device);
+    return {std::make_unique<GenericOsAudioControl>(device), status};
+  }
+
+  std::unique_ptr<DeviceControl> resolve(const DeviceDescriptor &device) const {
+    return resolveWithStatus(device).control;
   }
 
   std::size_t registeredAdapters() const noexcept {
