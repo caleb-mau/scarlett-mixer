@@ -30,7 +30,11 @@ test("persist a validated, software-only graph",()=>{
     assert.equal(stored.sends[1][1],.25);
     const json=fs.readFileSync(store.file,"utf8");
     assert(!json.includes("firmware")&&!json.includes("deviceId"));
-    assert.equal(fs.statSync(store.file).mode&0o777,0o600);
+    // Node's POSIX mode bits are not a Windows NTFS ACL. On Windows,
+    // app.getPath("userData") uses the user's profile directory ACL.
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(store.file).mode&0o777,0o600);
+    }
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
 test("reject untrusted and feedback-prone persisted graphs",()=>{
