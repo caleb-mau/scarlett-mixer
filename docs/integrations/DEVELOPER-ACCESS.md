@@ -55,3 +55,40 @@ Check the license of each specific module before reusing any code. A module supp
 Start with Shure ULX-D read-only identity/status, then one Allen & Heath console family, then an authorized Dante Managed API read-only inventory. Add state-change subscriptions and expected-device alerts only after hardware validation. Separate privileged writes from status monitoring and never allow a contributed JSON manifest to load arbitrary machine code.
 
 Licensing and real media transport are independent release gates. This document is research, not a guarantee of vendor partnership or approved certification.
+
+
+## Actual third-party module source audit (November 30, 2026)
+
+I cloned three public Bitfocus Companion integrations locally under ignored
+build/research/companion/ and inspected their manifests, dependency lists,
+entrypoints and licenses. This is an **investigation**, not third-party source
+being imported into MixSpan or a claim that our adapters now work.
+
+| Module | Reviewed revision | License | Useful implementation observations |
+| --- | --- | --- | --- |
+| bitfocus/companion-module-shure-wireless | 5bb6c57 | MIT (Joseph Adams copyright) | JavaScript module with explicit device setup, internal API, status variables, feedback and action groups; includes icons and a local protocol layer |
+| bitfocus/companion-module-allenheath-sq | 45ec612 | MIT | TypeScript module organized by MIDI channel/transport and fader mapping, configuration, callbacks, event emitter, with existing tests |
+| bitfocus/companion-module-audinate-dante-ddm | ab4f6cc | MIT | TypeScript GraphQL/Apollo client and generated GraphQL types; it depends on an actual authorized Dante Domain Manager API endpoint rather than implementing Dante PCM |
+
+The module repos are:
+- https://github.com/bitfocus/companion-module-shure-wireless
+- https://github.com/bitfocus/companion-module-allenheath-sq
+- https://github.com/bitfocus/companion-module-audinate-dante-ddm
+
+The important reusable **patterns** are separate connection lifecycle, status
+subscriptions, user-action handling, and bounded typed device-specific
+variables. MixSpan should implement its own adapters behind the existing
+native service contract. Even where MIT reuse is allowed, preserve license
+and attribution; do not copy a whole Companion module into our audio callback
+or equate control API access with media transport.
+
+### Recommended hardware compatibility fixture layout
+
+Each adapter should contain device identity, documented read-only query
+samples, malformed/fragmented response tests, reconnect behavior, and a
+verified-on-hardware evidence file only when it has been tested on a real
+device. A manifest should never instruct MixSpan to execute arbitrary
+native code on install.
+
+Do not upload the cloned module source into the public MixSpan repo as a
+single vendored copy. It remains outside tracked source in build/research.
