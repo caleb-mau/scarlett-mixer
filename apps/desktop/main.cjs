@@ -3,7 +3,9 @@ const {app,BrowserWindow,ipcMain,shell,session}=require("electron");
 const path=require("node:path");
 const backend=require("./bridge.cjs");
 const {NativeHost,nativeBinary,nativeCommand}=require("./native-host.cjs");
+const {GraphStore}=require("./graph-store.cjs");
 let nativeHost;
+let graphStore;
 let windowRef;
 function createWindow() {
   windowRef=new BrowserWindow({
@@ -48,7 +50,12 @@ app.whenReady().then(()=>{
   ipcMain.handle("mixspan:native-command",async(event,payload)=>{
     if(event.sender!==windowRef?.webContents)throw new Error("Invalid window");
     if(!nativeHost || !nativeHost.child)throw new Error("Native host unavailable");
-    return await nativeHost.request(nativeCommand(payload));
+    const result=await nativeHost.request(nativeCommand(payload));
+    if(["send","sourceGain","sourceMute","busGain","busMute"].includes(payload?.type)){
+      const graph=await nativeHost.request("STATE");
+      graphStore.save(graph);
+    }
+    return result;
   });
   ipcMain.handle("mixspan:docs",async(event)=>{
     if(event.sender===windowRef?.webContents)
@@ -57,7 +64,12 @@ app.whenReady().then(()=>{
   nativeHost=new NativeHost(nativeBinary({
     packaged:app.isPackaged,resourcesPath:process.resourcesPath
   }));
+  graphStore=new GraphStore(app.getPath("userData"));
   nativeHost.start();
+  graphStore.restore(nativeHost).catch((error)=>{
+    // The app remains usable if local settings are corrupt or not supported.
+    console.error("MixSpan could not restore software graph settings:",error.message);
+  });
   createWindow();
   app.on("activate",()=>{
     if(BrowserWindow.getAllWindows().length===0)createWindow();

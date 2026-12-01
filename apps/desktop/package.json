@@ -33,7 +33,8 @@
       "package.json",
       "assets/**/*",
       "native-host.cjs",
-      "tools-build-native.cjs"
+      "tools-build-native.cjs",
+      "graph-store.cjs"
     ],
     "asar": true,
     "mac": {

@@ -37,6 +37,9 @@ function nativeCommand(data) {
     throw new RangeError("Gain or mute must be finite and between 0 and 1");
   }
   if (type === "send" && SOURCES.has(source) && BUSES.has(bus)) {
+    if (source === "Mic" && bus === "Monitor" && numeric > 0.15) {
+      throw new RangeError("Mic monitoring send is limited to 15% until a proper limiter and live safety tests are complete");
+    }
     return "SEND " + source + " " + bus + " " + numeric;
   }
   if (type === "sourceGain" && SOURCES.has(source)) {

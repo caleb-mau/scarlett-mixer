@@ -443,10 +443,18 @@ async function refresh(){
       window.mixspan.state(),
       window.mixspan.nativeState()
     ]);
-    if(legacy.status==="fulfilled"){
-      render(legacy.value.online,legacy.value.state||null,legacy.value.error||"");
+    const legacyOnline=legacy.status==="fulfilled"&&legacy.value.online;
+    if(legacyOnline){
+      render(true,legacy.value.state||null,"");
+    }else if(connected || !(nativeState?.online)) {
+      // Do not tear down and recreate working native faders on every poll
+      // just because the old Scarlett-compatible backend is absent.
+      render(false,null,
+        legacy.status==="fulfilled"?legacy.value.error:
+          legacy.reason?.message||"Legacy backend unavailable");
     }else{
-      render(false,null,legacy.reason?.message||"Legacy backend unavailable");
+      connected=false;
+      model=null;
     }
     if(native.status==="fulfilled")renderNative(native.value);
     else renderNative({online:false,error:native.reason?.message});
