@@ -75,3 +75,68 @@ firmware partition, **not a complete whole-device flash backup**.
 ## Implementation direction
 
 Vendor firmware is not needed for the universal mixer. Focus on interfaces, host PCM sample capture/render and device capabilities. Hardware protocol support should be a separately tested enhancement with no dependency on firmware decompilation.
+
+## Correlating the real App_Upgrade bytes with host firmware functions (Nov 30, 2026)
+
+An additional **offline-only** research utility now lives at
+Research/scarlett_firmware_replay.py. It reads a locally provided firmware
+segment, previously recorded flash metadata, and optionally a user-generated
+Ghidra decompilation of the Focusrite Control 2 macOS executable. The
+firmware image itself is never committed or uploaded.
+
+**Confirmed from the physical Solo readback and the open-source C probe:**
+
+- Device: Scarlett Solo 4th Gen, VID 0x1235 / PID 0x8218, Scarlett2,
+  interface 3, reported firmware 2452.
+- Read-only USB opcodes: INFO_FLASH 0x4000, INFO_SEGMENT 0x4001,
+  READ_SEGMENT 0x4005.
+- Segment 1, App_Upgrade: exactly 262144 bytes.
+- 256 READ_SEGMENT requests of 1024 bytes each, first sequence 8,
+  last sequence 263 (the sequence assumes the proven firmware-dump
+  initialization and five metadata requests).
+- The request body is three little-endian 32-bit values:
+  segment index, byte offset and requested byte count.
+- The first request body (hex): 010000000000000000040000.
+- Local response simulation uses the actual saved firmware data and verifies
+  command, sequence, expected length and zero error status. The reconstructed
+  full buffer has SHA-256
+  46ab1298d11a524e46d7d9dd8914b0ac5485da0e21ed42fff62a064699e5b87d.
+- Last non-FF byte at 0x2896F; the trailing 95888 FF bytes are retained.
+  No trimming is performed when modeling the complete segment buffer.
+
+**Ghidra correlation from Focusrite Control 2 ARM64:**
+
+| Function | Address | Observed behavior |
+| --- | --- | --- |
+| firmware::getSegments | 0x100126250 | Asks underlying device for segment count, then iterates device-provided segment metadata |
+| StandardFirmwareBehaviour::getFirmwareSegments | 0x100059B9C | Dispatches to the device/context segment inventory |
+| StandardFirmwareBehaviour::downloadFirmwareSegment | 0x100059BF4 | Delegates download of the selected segment through a virtual device method |
+| StandardFirmwareBehaviour::updateFirmwareSegment | 0x100059C30 | Accepts segment metadata and a byte-vector, reads vector length, dispatches it to device transport and reports progress |
+| getFirmwareVersionFromAppSpace | 0x10008F690 | Reads major, minor, release stage and build number from live AppSpace rather than the raw firmware file |
+
+The host application pseudocode establishes high-level **data-flow
+compatibility**, not proof that this specific Scarlett2 Solo USB read command
+is the transport called by these FCP-oriented host functions. In particular,
+we have **not** identified the actual USB write/flash opcode or its chunk
+framing from the Ghidra output, and have not called Focusrite update code.
+The replay **models** its input requirements but does not execute that host
+application or touch any connected device.
+
+Reproduce against the local files on the original Mac (no hardware contact):
+
+    python3 Research/scarlett_firmware_replay.py \
+      --firmware ~/Downloads/Scarlett-Solo-4th-Gen-Firmware-2452-App_Upgrade.bin \
+      --flash-info ~/Development/MixSpan/mixspan/build/research/focusrite-official/scarlett-live-flash-info.txt \
+      --ghidra ~/Development/MixSpan/mixspan/build/research/focusrite-official/ghidra/output/firmware-correlation.c
+
+The output is JSON with hashes, metadata, request counts and verification
+results. It deliberately contains no copied proprietary firmware bytes.
+Unit tests use synthetic buffers:
+
+    python3 -m unittest discover -s Research -p 'test_*.py' -v
+
+**Next real reverse-engineering step:** resolve the remaining
+Pal::Device virtual call targets, map the Focusrite host interface to
+the Scarlett2 transport if the architecture actually uses it, and compare
+the resulting observed commands to captured non-destructive traffic.
+Do not assume the 0x4005 read opcode implies an equivalent write format.
