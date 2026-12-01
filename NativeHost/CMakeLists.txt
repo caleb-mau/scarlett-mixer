@@ -24,6 +24,18 @@ else()
   target_compile_options(mixspan-audio-host PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 enable_testing()
+
+
+# Portable OADC draft frame codec conformance smoke test. This standard
+# proposal is entirely independent of vendor USB protocols and audio I/O.
+add_executable(mixspan-oadc-frame-test ../Standards/OADC/reference/test_oadc_frame.cpp)
+if(MSVC)
+  target_compile_options(mixspan-oadc-frame-test PRIVATE /W4 /WX)
+else()
+  target_compile_options(mixspan-oadc-frame-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME MixSpanOadcFrameConformance COMMAND mixspan-oadc-frame-test)
+
 add_test(NAME MixSpanHostSelfTest COMMAND mixspan-audio-host --self-test)
 add_test(NAME MixSpanNativeDeviceDiscovery COMMAND mixspan-audio-host --list)
 add_test(NAME MixSpanDuplexDeviceDiscovery COMMAND mixspan-audio-host --stream-devices)
