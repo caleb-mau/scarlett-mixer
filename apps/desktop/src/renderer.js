@@ -40,7 +40,7 @@ async function control(payload) {
     showError(error);
   }
 }
-function buildFaders(groups) {
+function buildFaders(groups,mode="legacy") {
   const parent=$("mixer-channels");
   parent.replaceChildren();
   if(groups.length===0){
@@ -60,7 +60,9 @@ function buildFaders(groups) {
     slider.type="range";slider.min="0";slider.max="100";slider.step="1";
     slider.value="100";slider.setAttribute("aria-label",group+" volume");
     slider.addEventListener("input",()=>{percent.textContent=slider.value+"%";});
-    slider.addEventListener("change",()=>control({type:"volume",group,value:Number(slider.value)/100}));
+    slider.addEventListener("change",()=> mode==="native" ?
+      controlNative({type:"sourceGain",source:group,value:Number(slider.value)/100}) :
+      control({type:"volume",group,value:Number(slider.value)/100}));
     track.appendChild(slider);
     const meter=create("div","fader-meter");meter.appendChild(create("span"));
     controls.append(track,meter);
@@ -68,15 +70,18 @@ function buildFaders(groups) {
     const mute=create("button","fader-mute","MUTE");
     mute.type="button";
     mute.setAttribute("aria-label","Mute "+group);
-    mute.addEventListener("click",()=>control({type:"mute",group,muted:!model?.muted.includes(group)}));
+    mute.addEventListener("click",()=>mode==="native" ?
+      controlNative({type:"sourceMute",source:group,value:
+        nativeState?.graph?.sources.find((x)=>x.name===group)?.muted?0:1}) :
+      control({type:"mute",group,muted:!model?.muted.includes(group)}));
     strip.append(head,percent,controls,route,mute);
     parent.appendChild(strip);
   });
   $("fader-count-label").textContent=groups.length+" CHANNEL"+(groups.length===1?"":"S");
 }
-function updateFaders(data) {
-  const sig=JSON.stringify(data.groups);
-  if(sig!==channelSignature){channelSignature=sig;buildFaders(data.groups);}
+function updateFaders(data,mode="legacy") {
+  const sig=JSON.stringify([mode,data.groups]);
+  if(sig!==channelSignature){channelSignature=sig;buildFaders(data.groups,mode);}
   for(const strip of $("mixer-channels").querySelectorAll(".fader")){
     const group=strip.dataset.group;
     const level=Math.max(0,Math.min(1,Number(data.levels[group]??1)));
@@ -90,9 +95,9 @@ function updateFaders(data) {
     const muted=data.muted.includes(group);
     strip.querySelector(".fader-mute").textContent=muted?"UNMUTE":"MUTE";
     strip.querySelector(".fader-mute").classList.toggle("is-muted",muted);
-    strip.querySelector(".fader-route").textContent={
-      system:"MAC OUTPUT",scarlett:"SCARLETT HARDWARE",bus:"VIRTUAL AUDIO"
-    }[data.routes[group]]||"LOGICAL CHANNEL";
+    strip.querySelector(".fader-route").textContent=mode==="native" ?
+      (group==="Mic"?"MONITOR · OPT-IN":"GRAPH ONLY · NO PCM") :
+      ({system:"MAC OUTPUT",scarlett:"SCARLETT HARDWARE",bus:"VIRTUAL AUDIO"}[data.routes[group]]||"LOGICAL CHANNEL");
   }
 }
 function buildMatrix(data) {
@@ -385,9 +390,28 @@ function renderNative(response) {
       create("p","empty compact-empty","Native service unavailable."));
     $("native-count").textContent="OFFLINE";
     renderMonitor({online:false,streams:{capture:[],playback:[]}});
+    if(!connected)updateFaders({groups:[],levels:{},muted:[],routes:{}},"native");
     return;
   }
   nativeState=response;
+  if(!connected){
+    // The original Scarlett control service is optional. The primary mixer
+    // still exposes the independently running native graph with accurate
+    // capture status. Never pretend these controls modify uncaptured app PCM.
+    const sources=response.graph.sources;
+    updateFaders({
+      groups:sources.map((x)=>x.name),
+      levels:Object.fromEntries(sources.map((x)=>[x.name,x.gain])),
+      muted:sources.filter((x)=>x.muted).map((x)=>x.name),
+      routes:{}
+    },"native");
+    $("source-count").textContent=String(sources.length);
+    $("offline-message").hidden=true;
+    const badge=$("connection");
+    applyClass(badge,true);
+    applyClass(badge.querySelector(".led"),true);
+    badge.querySelector("span:last-child").textContent="NATIVE MIXER SERVICE CONNECTED";
+  }
   drawNativeMatrix(response.graph);
   drawDevices(response.devices);
   renderMonitor(response);
