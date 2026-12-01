@@ -20,3 +20,9 @@ These are packaging capabilities, not claims that native audio routing works on 
 The real-time native host includes a duplex microphone-monitor proof of concept using miniaudio, with the original MatrixEngine processing its first physical PCM stream. The Electron GUI has capture device, playback device and physical channel selectors plus a confirmation gate before enabling output.
 
 Live monitoring is disabled by default. Code builds and device enumeration have been tested, but real microphone listening and performance tests remain pending. Only the Monitor bus is currently rendered to hardware. Other graph buses exist as state but are not yet published as independent virtual capture endpoints.
+
+## Repeatable desktop distributions
+
+The CMS GitHub workflow mixspan-packages.yml packages unsigned experimental installers on macOS, Windows, and Linux, with native C++ host builds and tests before packaging. It can be triggered manually or on a version tag.
+
+Successful packages are not proof of fully working hardware routing. Windows installers are unsigned, and CI Mac packages are neither Developer ID signed nor notarized. Treat CI artifacts as experimental until testing and signing are complete.

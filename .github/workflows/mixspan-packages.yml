@@ -1,0 +1,60 @@
+name: MixSpan Desktop Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "mixspan-v*"
+
+jobs:
+  package:
+    name: Package MixSpan on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: mac
+            command: npx electron-builder --mac dmg zip --x64
+            artifact: MixSpan-macOS-x64
+          - os: windows-2022
+            platform: windows
+            command: npx electron-builder --win nsis --x64
+            artifact: MixSpan-Windows-x64
+          - os: ubuntu-24.04
+            platform: linux
+            command: npx electron-builder --linux AppImage --x64
+            artifact: MixSpan-Linux-x64
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install Electron toolchain
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Build native host and run CTest
+        working-directory: apps/desktop
+        run: npm run build:native
+      - name: Check Electron IPC and input validation tests
+        working-directory: apps/desktop
+        run: npm run check
+      - name: Build distributable desktop package
+        working-directory: apps/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: ${{ matrix.command }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            build/MixSpanElectron/*.dmg
+            build/MixSpanElectron/*.zip
+            build/MixSpanElectron/*.exe
+            build/MixSpanElectron/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
