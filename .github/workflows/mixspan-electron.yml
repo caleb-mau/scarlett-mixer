@@ -2,9 +2,9 @@ name: MixSpan Electron
 on:
   push:
     branches: [main, feature/mixspan-electron]
-    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "NativeHost/**", "Engine/**", "Network/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "NativeHost/**", "Engine/**", "Network/**", "USBControl/**", "Research/**", "docs/research/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
   pull_request:
-    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "NativeHost/**", "Engine/**", "Network/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "NativeHost/**", "Engine/**", "Network/**", "USBControl/**", "Research/**", "docs/research/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
   workflow_dispatch:
 
 jobs:
@@ -33,6 +33,8 @@ jobs:
           cmake -S Hardware -B build/device-registry -DCMAKE_BUILD_TYPE=Release
           cmake --build build/device-registry --config Release
           ctest --test-dir build/device-registry -C Release --output-on-failure
+      - name: Test independently recovered Focusrite DCP protocol
+        run: python3 -m unittest discover -s Research -p "test_official_focusrite_protocol.py" -v
       - name: Validate desktop application and IPC tests
         working-directory: apps/desktop
         run: npm run check

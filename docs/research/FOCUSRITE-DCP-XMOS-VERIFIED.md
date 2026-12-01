@@ -82,3 +82,47 @@ To reproduce the independent tests offline:
 3. Trace device-side inbound USB dispatcher to category 4 index 5 and compare field layout with the host-side 12-byte read request.
 4. Capture an authorized read-only request/response transcript from hardware and verify the exact packet fields.
 5. Wire independently written read-only discovery to a device adapter with explicit model capability checks.
+
+## Cleanroom C++ implementation (MixSpan)
+
+The portable, independent C++20 header is USBControl/FocusriteDcp.hpp. It
+provides typed DCP command identifiers, a strictly read-only request builder,
+a 12-byte flash-read parameter serializer, response-header validation and
+XMOS Tools 13 header identification. It performs no USB I/O and has no
+dependencies on Focusrite proprietary code.
+
+Tests:
+    cmake -S USBControl -B build/focusrite-protocol -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/focusrite-protocol --config Release
+    ctest --test-dir build/focusrite-protocol -C Release --output-on-failure
+
+The native host CMake build also runs MixSpanFocusriteReadOnlyProtocol
+in normal macOS, Windows and Linux CI checks. GitHub Actions additionally
+runs the Python offline firmware-header regression suite.
+
+The user's full Ghidra decompiler exports remain in the ignored local
+build/research/focusrite-official/ghidra/output/all-readable directory;
+they are NOT compilable and must not be bundled or redistributed.
+
+## Readable host C++ reconstruction and limitations
+
+Ghidra has now indexed 1579 original C++ host symbols, attached class and
+method names to 372 functions, and exported all 372 C-like pseudocode bodies
+locally (zero decompile errors). A focused list of 49 firmware, USB and routing
+functions is also available. The reconstructed files stay under the ignored
+build/research/focusrite-official/ghidra/output/all-readable directory.
+Return types, local names and indirect control flow may be inferred by Ghidra,
+so these are not a complete or compilable reconstruction of Focusrite source.
+
+The independently written USBControl/FocusriteDcp.hpp now provides a typed
+read-only request builder, response header validation, bounded 1024-byte
+flash read schedule, and XMOS Tools13 format parser. It is compiled as C++20
+and tested from the NativeHost CMake target on CI. The local 2452 App_Upgrade
+image also passes direct C++ format and padding validation, without being
+included in the repository.
+
+Most 8-KiB windows of the recovered firmware image have approximately
+7.97 bits/byte entropy. Compression and encryption are possibilities; neither
+is established. Until the XMOS code/data boundaries and actual CPU variant
+are independently verified, arbitrary XCore disassembly must not be treated
+as confirmed device-side USB-command handlers.
