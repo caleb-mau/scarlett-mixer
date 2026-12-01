@@ -36,6 +36,8 @@ The legacy SwiftUI application and installers remain available during migration.
 
 **Product/platform planning:** [MixSpan Platform Blueprint](docs/PLATFORM-BLUEPRINT.md) describes the product families, Studio modes, C++/TypeScript interfaces, compatible transport tiers, brand/website direction, and test-gated roadmap. Features marked as plans in that document are not shipped.
 
+**Engineering references:** [TypeScript/C++ native service boundary](docs/architecture/ELECTRON-NATIVE-BOUNDARY.md) and [device developer access/testing paths](docs/integrations/DEVELOPER-ACCESS.md).
+
 ## Architecture
 
 - **Electron control plane:** cross-platform UI, authenticated IPC, scenes, user-facing routing matrix, device registry and controller configuration.

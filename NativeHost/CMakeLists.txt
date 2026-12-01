@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(mixspan_miniaudio STATIC ../ThirdParty/miniaudio/miniaudio.c)
 target_include_directories(mixspan_miniaudio PUBLIC ../ThirdParty/miniaudio)
-add_executable(mixspan-audio-host main.cpp RealtimeMonitor.cpp)
+add_executable(mixspan-audio-host main.cpp ControlService.cpp RealtimeMonitor.cpp)
 target_link_libraries(mixspan-audio-host PRIVATE mixspan_miniaudio)
 target_include_directories(mixspan-audio-host PRIVATE ../Engine ../ThirdParty/miniaudio)
 if(APPLE)
@@ -42,3 +42,9 @@ add_executable(mixspan-rtp-spsc-test ../Network/test_spsc.cpp)
 target_include_directories(mixspan-rtp-spsc-test PRIVATE ../Network)
 target_link_libraries(mixspan-rtp-spsc-test PRIVATE Threads::Threads)
 add_test(NAME MixSpanRtpSpscTransportHandoff COMMAND mixspan-rtp-spsc-test)
+
+
+# Read-only network control parser; no sockets or device writes.
+add_executable(mixspan-shure-ulxd-parser-test Integrations/Shure/test_ulxd.cpp)
+target_include_directories(mixspan-shure-ulxd-parser-test PRIVATE Integrations/Shure)
+add_test(NAME MixSpanShureUlxdProtocol COMMAND mixspan-shure-ulxd-parser-test)

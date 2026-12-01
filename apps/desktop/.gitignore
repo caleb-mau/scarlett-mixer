@@ -1,3 +1,6 @@
 
 node_modules/
 release/
+
+# Generated TypeScript Electron main/preload output
+dist/
