@@ -1,0 +1,48 @@
+{
+  "protocol": "oadc",
+  "version": "0.1",
+  "revision": 7,
+  "device": {
+    "id": "examplelab.creator2",
+    "vendor": "ExampleLab (hypothetical)",
+    "model": "Creator 2",
+    "firmware": "0.1.0"
+  },
+  "features": ["events", "meters"],
+  "controls": [
+    {
+      "path": "/input/1/gain",
+      "semantic": "gain_db",
+      "type": "number",
+      "unit": "dB",
+      "readable": true,
+      "writable": true,
+      "notifiable": true,
+      "requiresConfirmation": false,
+      "min": -60,
+      "max": 12,
+      "step": 0.5
+    },
+    {
+      "path": "/input/1/phantom",
+      "semantic": "phantom_power",
+      "type": "boolean",
+      "readable": true,
+      "writable": true,
+      "notifiable": true,
+      "requiresConfirmation": true
+    },
+    {
+      "path": "/output/1/peak",
+      "semantic": "meter",
+      "type": "number",
+      "unit": "dBFS",
+      "readable": true,
+      "writable": false,
+      "notifiable": true,
+      "requiresConfirmation": false,
+      "min": -120,
+      "max": 0
+    }
+  ]
+}
