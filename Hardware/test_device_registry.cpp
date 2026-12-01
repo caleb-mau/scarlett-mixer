@@ -98,6 +98,27 @@ int main(){
   solo.productId=0x9999;
   assert(!registry.resolve(solo)->describe().has(Capability::hardwareMonitor));
 
+  using Status = DeviceAdapterRegistry::ResolutionStatus;
+  assert(registry.resolveWithStatus(solo).status == Status::unrecognizedDevice);
+  solo.productId = 0x8218;
+  solo.firmwareVersion = 0;
+  assert(registry.resolveWithStatus(solo).status == Status::unknownFirmware);
+  solo.firmwareVersion = 2417;
+  assert(registry.resolveWithStatus(solo).status == Status::unsupportedFirmware);
+  solo.firmwareVersion = 2452;
+  assert(registry.resolveWithStatus(solo).status == Status::specialized);
+  AdapterSpec failing = supported;
+  failing.minFirmware = failing.maxFirmware = 2453;
+  failing.create = [](const DeviceDescriptor &) -> std::unique_ptr<DeviceControl> {
+    return nullptr;
+  };
+  assert(registry.registerAdapter(failing));
+  solo.firmwareVersion = 2453;
+  auto fallback = registry.resolveWithStatus(solo);
+  assert(fallback.status == Status::factoryReturnedNull);
+  assert(fallback.control->describe().has(Capability::capture));
+  assert(!fallback.control->describe().has(Capability::phantomPower));
+
   std::cout << "MIXSPAN_DEVICE_ADAPTER_REGISTRY_OK"
                " generic=pass firmware-guard=pass capabilities=pass\n";
 }
