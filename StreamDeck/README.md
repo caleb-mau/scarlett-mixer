@@ -1,4 +1,4 @@
-# Scarlett Mixer for Stream Deck
+# MixSpan Stream Deck compatibility plugin
 
 Native Elgato Stream Deck plugin using official SDK 3.0.6. Requires Stream Deck 7.1 or newer and Scarlett Mixer v0.3.2 or newer running on the same Mac.
 
@@ -28,3 +28,5 @@ From the StreamDeck directory:
 - npm run pack -- --force -o ../build/StreamDeck
 
 On the development Mac, the official Elgato SDK compiler, manifest validator, package packer, API unit tests and Scarlett Mixer local state endpoint have been tested. The physical Stream Deck application is not installed there, so actual key and dial hardware interaction remains unverified.
+
+The plugin retains its original UUID to preserve existing installations while the new MixSpan control service is developed.

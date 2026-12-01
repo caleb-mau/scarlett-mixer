@@ -1,0 +1,18 @@
+{
+  "schemaVersion":1,
+  "id":"focusrite-scarlett-solo-gen4",
+  "manufacturer":"Focusrite",
+  "model":"Scarlett Solo 4th Gen",
+  "transport":"usb",
+  "usb":{"vendorId":"0x1235","productId":"0x8218"},
+  "platforms":["macos"],
+  "status":"experimental",
+  "controlBackend":"scarlett2",
+  "capabilities":[
+    "audio.input","audio.output",
+    "hardware.direct-monitor.read","hardware.direct-monitor.write",
+    "hardware.phantom.read","hardware.sample-rate.read"
+  ],
+  "reference":"https://github.com/torvalds/linux/blob/master/sound/usb/mixer_scarlett2.c",
+  "notes":"Partial hardware control tested on a real Solo 4th Gen running firmware 2452 on macOS. Universal audio routing is not yet fully integrated. Device-control mapping is firmware-sensitive."
+}

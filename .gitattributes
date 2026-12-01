@@ -1,0 +1,3 @@
+# Preserve the upstream miniaudio source verbatim, including its formatting.
+ThirdParty/miniaudio/miniaudio.h -whitespace
+ThirdParty/miniaudio/miniaudio.c -whitespace

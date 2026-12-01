@@ -1,0 +1,74 @@
+{
+  "name": "mixspan-desktop",
+  "productName": "MixSpan",
+  "version": "0.1.0-alpha.2",
+  "private": true,
+  "description": "MixSpan universal audio workspace",
+  "main": "main.cjs",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "check": "node --check main.cjs && node --check preload.cjs && node --check src/renderer.js && npm test",
+    "pack:mac": "npm run build:native && electron-builder --mac dir",
+    "pack:win": "npm run build:native && electron-builder --win nsis",
+    "pack:linux": "npm run build:native && electron-builder --linux AppImage",
+    "build:native": "node tools-build-native.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.calebmau.mixspan",
+    "productName": "MixSpan",
+    "directories": {
+      "output": "../../build/MixSpanElectron"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "bridge.cjs",
+      "src/**/*",
+      "package.json",
+      "assets/**/*",
+      "native-host.cjs",
+      "tools-build-native.cjs"
+    ],
+    "asar": true,
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.music",
+      "hardenedRuntime": true,
+      "icon": "assets/MixSpan.icns",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MixSpan captures your selected audio input only when you explicitly start software monitoring. Monitoring is disabled by default."
+      }
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Audio"
+    },
+    "extraResources": [
+      {
+        "from": "../../build/native-host/stage/bin",
+        "to": "native-host/bin"
+      }
+    ]
+  },
+  "author": "Caleb Media Studio LLC"
+}

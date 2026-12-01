@@ -1,0 +1,40 @@
+name: MixSpan Electron
+on:
+  push:
+    branches: [main, feature/mixspan-electron]
+    paths: ["apps/desktop/**", "adapters/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+  pull_request:
+    paths: ["apps/desktop/**", "adapters/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+  workflow_dispatch:
+
+jobs:
+  desktop:
+    name: Electron UI
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Compile native audio host and run CTest
+        working-directory: apps/desktop
+        run: npm run build:native
+      - name: Validate desktop application and IPC tests
+        working-directory: apps/desktop
+        run: npm run check
+  device-registry:
+    name: Validate device capabilities
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate registry data
+        run: python3 scripts/check_registry.py

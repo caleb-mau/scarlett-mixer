@@ -1,0 +1,14 @@
+{
+  "schemaVersion":1,
+  "id":"focusrite-scarlett-18i20-gen4",
+  "manufacturer":"Focusrite",
+  "model":"Scarlett 18i20 4th Gen",
+  "transport":"usb",
+  "usb":{"vendorId":"0x1235","productId":"0x821d"},
+  "platforms":["macos","windows","linux"],
+  "status":"planned",
+  "controlBackend":"focusrite-fcp",
+  "capabilities":["audio.input","audio.output","audio.multichannel"],
+  "reference":"https://github.com/geoffreybennett/linux-fcp",
+  "notes":"Larger Scarlett fourth-generation devices use FCP, not Solo Scarlett2 packet mappings. MixSpan has not tested this unit; targeted OSes are not confirmed support."
+}

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none';"/>
+<title>MixSpan · Universal Audio Workspace</title>
+<link href="./styles.css" rel="stylesheet"/>
+<script src="./renderer.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand" aria-label="MixSpan">
+      <div class="brand-mark"><span></span><span></span><span></span><span></span></div>
+      <div class="brand-type"><strong>MixSpan</strong><small>AUDIO WORKSPACE</small></div>
+    </div>
+    <div class="nav-group-caption">WORKSPACE</div>
+    <nav class="nav-list" aria-label="Primary navigation">
+      <button class="nav-item active" data-view="workspace"><span class="nav-icon">◧</span> Overview <span class="nav-shortcut">01</span></button>
+      <button class="nav-item" data-view="mixer"><span class="nav-icon">▥</span> Mixer <span class="nav-shortcut">02</span></button>
+      <button class="nav-item" data-view="routing"><span class="nav-icon">⌘</span> Routing <span class="nav-shortcut">03</span></button>
+      <button class="nav-item" data-view="devices"><span class="nav-icon">◉</span> Devices <span class="nav-shortcut">04</span></button>
+      <button class="nav-item" data-view="scenes"><span class="nav-icon">▧</span> Scenes <span class="nav-shortcut">05</span></button>
+    </nav>
+    <div class="nav-group-caption below">EXPAND YOUR SETUP</div>
+    <nav class="nav-list" aria-label="Additional workspaces">
+      <button class="nav-item" data-view="effects"><span class="nav-icon">⌁</span> Audio FX <span class="alpha">PLANNED</span></button>
+      <button class="nav-item" data-view="network"><span class="nav-icon">⟷</span> Network <span class="alpha">PLANNED</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="device-mini">
+        <div class="device-avatar">USB</div>
+        <div class="device-mini-text"><b id="sidebar-device">Hardware discovery</b><span id="sidebar-device-status">Awaiting backend</span></div>
+        <span class="led" id="sidebar-led"></span>
+      </div>
+      <button class="sidebar-docs" id="docs-link">↗ &nbsp; Open source project</button>
+      <div class="sidebar-credit">MIXSPAN <span>EARLY ALPHA · v0.1</span></div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topline">
+      <div class="breadcrumbs"><span>MixSpan</span><span class="crumb-slash">/</span><strong id="breadcrumb">Overview</strong></div>
+      <div class="top-actions"><span class="pill outline">SOFTWARE-DEFINED AUDIO</span><div id="connection" class="pill connection"><span class="led"></span><span>Connecting…</span></div></div>
+    </div>
+
+    <div class="main-scroll">
+      <section class="hero" id="hero">
+        <div class="eyebrow"><span class="eyebrow-line"></span> THE UNIVERSAL AUDIO WORKSPACE</div>
+        <div class="hero-flex">
+          <div><h1>Make every sound <em>yours.</em></h1><p>All your sources. Your hardware. Your signal flow. A single software console for everything audio.</p></div>
+          <div class="hero-graphic" aria-hidden="true">
+            <div class="wave-line w1"></div><div class="wave-line w2"></div><div class="wave-line w3"></div>
+            <span class="hero-label">CONTROL EVERYTHING</span>
+          </div>
+        </div>
+      </section>
+
+      <div id="offline-message" class="notice" role="status" hidden>
+        <div class="notice-icon">!</div>
+        <div><b>Audio service not connected</b><p>MixSpan's new Electron interface is running. Start the Scarlett compatibility backend to control real audio; no simulated signals are displayed.</p></div>
+        <button id="retry-connection">Retry</button>
+      </div>
+      <div id="error-message" class="notice danger" role="alert" hidden></div>
+
+      <div class="stats-row" id="overview-stats">
+        <div class="stat"><div class="stat-top">ACTIVE AUDIO INPUTS <span>↗</span></div><div class="stat-number" id="source-count">0</div><div class="stat-foot">Logical software channels</div></div>
+        <div class="stat"><div class="stat-top">PHYSICAL INTERFACE <span>◉</span></div><div class="stat-number tiny" id="hardware-state">UNAVAILABLE</div><div class="stat-foot">Native USB / OS audio device</div></div>
+        <div class="stat"><div class="stat-top">ROUTING MODE <span>⤴</span></div><div class="stat-number tiny">COMPATIBILITY</div><div class="stat-foot">One destination per channel today</div></div>
+      </div>
+
+      <div class="native-health"><span class="led" id="native-led"></span>
+        <span id="native-health-label">Starting native audio discovery…</span>
+        <span class="native-health-note">C++ SERVICE · LOCAL PROCESS</span></div>
+      <section class="section" id="mixer-section">
+        <div class="section-header">
+          <div><div class="eyebrow section-eyebrow">01 / SOFTWARE CONSOLE</div><h2>Your mixer</h2><p>Independent channel levels, software mute, and the current output assignment.</p></div>
+          <span class="tag" id="fader-count-label">0 CHANNELS</span>
+        </div>
+        <div class="mix-layout">
+          <div class="mix-canvas" id="mixer-channels">
+            <div class="empty">Connect an audio backend to populate your mixer channels.</div>
+          </div>
+          <aside class="mix-side">
+            <div class="device-panel">
+              <div class="panel-heading"><span class="panel-symbol">◈</span> PHYSICAL AUDIO</div>
+              <div class="device-illustration" aria-hidden="true">
+                <div class="device-shell"><div class="knob k1"></div><div class="knob k2"></div><div class="device-led"></div><div class="device-jack"></div></div>
+              </div>
+              <h3 id="physical-device-name">USB / Core Audio</h3>
+              <p>Actual audio interface, separate from the MixSpan software console.</p>
+              <div class="device-connection"><span class="led" id="physical-led"></span><span id="physical-text">Hardware unavailable</span></div>
+            </div>
+            <div class="tip-panel"><div class="panel-heading">WHY SOFTWARE?</div><p>A logical channel doesn't have to become another macOS or Windows audio device. Create outputs only when another application actually needs one.</p></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section monitor-section" id="monitor-section">
+        <div class="section-header">
+          <div><div class="eyebrow section-eyebrow">02 / HARDWARE OUTPUT</div><h2>Software monitoring</h2>
+          <p>Route a selected real hardware input into a selected real hardware output using the native real-time MixSpan audio engine.</p></div>
+          <span class="tag caution" id="monitor-status">OFF BY DEFAULT</span>
+        </div>
+        <div class="monitor-body">
+          <div class="monitor-controls">
+            <label class="monitor-field"><span>CAPTURE DEVICE</span>
+              <select id="monitor-capture" aria-label="Physical audio input device" disabled>
+                <option>Discovering devices...</option>
+              </select>
+            </label>
+            <label class="monitor-field"><span>OUTPUT DEVICE</span>
+              <select id="monitor-playback" aria-label="Physical audio output device" disabled>
+                <option>Discovering devices...</option>
+              </select>
+            </label>
+            <label class="monitor-field channel-field"><span>INPUT CHANNEL</span>
+              <select id="monitor-input-channel" aria-label="Physical microphone input channel" disabled>
+                <option>Ch 1</option>
+              </select>
+            </label>
+            <button id="monitor-toggle" class="monitor-toggle" type="button" disabled>START MONITOR</button>
+          </div>
+          <div class="monitor-advice"><span>!</span>
+            <span id="monitor-advice-text">Microphone monitoring is disabled. Use headphones to avoid feedback. Starting monitoring requires an explicit confirmation.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="native-graph-section">
+        <div class="section-header">
+          <div><div class="eyebrow section-eyebrow">02 / NATIVE AUDIO ENGINE</div><h2>Software routing graph</h2>
+          <p>Many-to-many sends in the new C++ engine. The graph can be configured now, but real-time capture and playback are not connected yet.</p></div>
+          <span class="tag caution" id="native-engine-status">NOT RENDERING AUDIO</span>
+        </div>
+        <div class="matrix-card">
+          <div class="matrix-scroll"><table id="native-routing-table"><thead><tr><th>SEND / SOURCE</th></tr></thead><tbody></tbody></table></div>
+          <div class="matrix-bottom"><span><i class="matrix-dot selected"></i> ENABLED <i class="matrix-dot"></i> DISABLED</span>
+          <span>Native graph state only. No PCM output or input yet.</span></div>
+        </div>
+      </section>
+
+      <section class="section" id="routing-section">
+        <div class="section-header">
+          <div><div class="eyebrow section-eyebrow">02 / SIGNAL FLOW</div><h2>Routing matrix</h2><p>Set a source's actual destination. Multiple simultaneous sends are being developed in the native engine.</p></div>
+          <span class="tag caution">CURRENT BACKEND: SINGLE ROUTE</span>
+        </div>
+        <div class="matrix-card">
+          <div class="matrix-scroll"><table id="routing-table"><thead><tr><th>DESTINATION / SOURCE</th></tr></thead><tbody></tbody></table></div>
+          <div class="matrix-bottom"><span><i class="matrix-dot selected"></i> SELECTED <i class="matrix-dot"></i> AVAILABLE</span><span>Routes are stored by the audio backend, not simulated in Electron.</span></div>
+        </div>
+      </section>
+
+      <div class="bottom-grid">
+        <section class="section" id="scenes-section">
+          <div class="section-header compact"><div><div class="eyebrow section-eyebrow">03 / YOUR SETUPS</div><h2>Scenes</h2></div><span class="tag">RECALL</span></div>
+          <div id="scene-list" class="scene-list"><p class="empty compact-empty">No saved scenes from your backend.</p></div>
+        </section>
+        <section class="section" id="sampler-section">
+          <div class="section-header compact"><div><div class="eyebrow section-eyebrow">04 / INSTANT ACCESS</div><h2>Sound pads</h2></div><span class="tag">SOUNDBOARD</span></div>
+          <div id="pad-list" class="pad-grid"><p class="empty compact-empty">No configured pads.</p></div>
+        </section>
+      </div>
+
+      <section class="section" id="devices-section">
+        <div class="section-header"><div><div class="eyebrow section-eyebrow">05 / HARDWARE ABSTRACTION</div><h2>Device compatibility</h2><p>One standard software layer, optional deep hardware control through separately validated adapters.</p></div><span class="tag">OPEN ARCHITECTURE</span></div>
+        <div class="native-device-container">
+          <div class="panel-heading"><span class="panel-symbol">◈</span> OS AUDIO ENDPOINTS <span class="native-ep-count" id="native-count">DETECTING</span></div>
+          <p class="native-description">Read directly from your operating system, without reconnecting USB interfaces or installing extra drivers.</p>
+          <div id="native-device-list" class="native-device-list"><p class="empty compact-empty">Native service is starting.</p></div>
+        </div>
+        <div class="adapter-grid">
+          <div class="adapter"><div class="adapter-mark">USB</div><div><b>Generic system audio</b><p>Core Audio / WASAPI / PipeWire</p><span class="adapter-status">HOST BACKENDS IN DEVELOPMENT</span></div></div>
+          <div class="adapter"><div class="adapter-mark accent-mark">S2</div><div><b>Focusrite Scarlett2</b><p>USB device control and state</p><span class="adapter-status" id="scarlett-adapter-status">CONNECT BACKEND TO VERIFY</span></div></div>
+          <div class="adapter"><div class="adapter-mark">FC</div><div><b>Focusrite FCP</b><p>Larger Scarlett hardware support</p><span class="adapter-status">ADAPTER IN DEVELOPMENT</span></div></div>
+        </div>
+      </section>
+
+      <section class="section planned-section" id="effects-section"><div class="eyebrow section-eyebrow">06 / DSP EFFECTS</div><h2>Processing that lives in software.</h2><p>EQ, gates, compressors, de-essers, and effects will run in the native real-time engine, not inside Electron's JavaScript event loop.</p><span class="tag caution">DSP INTEGRATION NOT YET CONNECTED</span></section>
+      <section class="section planned-section" id="network-section"><div class="eyebrow section-eyebrow">07 / NETWORK AUDIO</div><h2>Connect beyond the computer.</h2><p>Future RTP/AES67-style audio transport with independent clocks, timing correction and secured network control. No network-audio transport is active in this build.</p><span class="tag caution">NETWORK MEDIA BACKEND NOT YET IMPLEMENTED</span></section>
+
+      <footer class="footer"><span><b>MixSpan</b> · Free and open audio infrastructure</span><span>Built for creators, live production, worship, broadcast, and everything in between.</span></footer>
+    </div>
+  </main>
+</div>
+</body>
+</html>

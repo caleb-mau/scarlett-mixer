@@ -1,10 +1,10 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.calebmau.scarlettmixer",
-  "Name": "Scarlett Mixer",
-  "Category": "Scarlett Mixer",
+  "Name": "MixSpan (Scarlett compatibility)",
+  "Category": "MixSpan",
   "CategoryIcon": "imgs/category",
-  "Description": "Control Scarlett Mixer volume, mutes, sound pads, scenes, and routing from Stream Deck keys and dials.",
+  "Description": "Controls the Scarlett compatibility backend from MixSpan. Native MixSpan engine actions are not yet active.",
   "Author": "Caleb Media Studio LLC",
   "Version": "0.3.1.0",
   "SDKVersion": 3,
