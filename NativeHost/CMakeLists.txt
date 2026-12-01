@@ -42,3 +42,47 @@ add_executable(mixspan-rtp-spsc-test ../Network/test_spsc.cpp)
 target_include_directories(mixspan-rtp-spsc-test PRIVATE ../Network)
 target_link_libraries(mixspan-rtp-spsc-test PRIVATE Threads::Threads)
 add_test(NAME MixSpanRtpSpscTransportHandoff COMMAND mixspan-rtp-spsc-test)
+
+# Pure C++20 Focusrite command framing, no libusb or device I/O.
+add_executable(mixspan-focusrite-dcp-test ../USBControl/test_focusrite_dcp.cpp)
+target_include_directories(mixspan-focusrite-dcp-test PRIVATE ../USBControl)
+if(MSVC)
+  target_compile_options(mixspan-focusrite-dcp-test PRIVATE /W4 /WX)
+else()
+  target_compile_options(mixspan-focusrite-dcp-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME MixSpanFocusriteReadOnlyProtocol COMMAND mixspan-focusrite-dcp-test)
+
+
+# Reconstructed read-only DCP session and bounded firmware read, offline test.
+add_executable(mixspan-focusrite-session-test ../USBControl/test_focusrite_session.cpp)
+target_include_directories(mixspan-focusrite-session-test PRIVATE ../USBControl)
+if(MSVC)
+  target_compile_options(mixspan-focusrite-session-test PRIVATE /W4 /WX)
+else()
+  target_compile_options(mixspan-focusrite-session-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME MixSpanFocusriteDcpSession COMMAND mixspan-focusrite-session-test)
+
+# Vendor control is optional: regular audio and CI work without libusb.
+# When present, build the real (opt-in, read-only) Scarlett transport too.
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+  pkg_check_modules(MIXSPAN_FOCUSRITE_LIBUSB QUIET IMPORTED_TARGET libusb-1.0)
+endif()
+if(TARGET PkgConfig::MIXSPAN_FOCUSRITE_LIBUSB)
+  add_library(mixspan-focusrite-usb STATIC ../USBControl/FocusriteUsbTransport.cpp)
+  target_include_directories(mixspan-focusrite-usb PUBLIC ../USBControl)
+  target_link_libraries(mixspan-focusrite-usb PUBLIC PkgConfig::MIXSPAN_FOCUSRITE_LIBUSB)
+  add_executable(mixspan-focusrite-usb-probe ../USBControl/focusrite_usb_probe.cpp)
+  target_link_libraries(mixspan-focusrite-usb-probe PRIVATE mixspan-focusrite-usb)
+  if(MSVC)
+    target_compile_options(mixspan-focusrite-usb PRIVATE /W4 /WX)
+    target_compile_options(mixspan-focusrite-usb-probe PRIVATE /W4 /WX)
+  else()
+    target_compile_options(mixspan-focusrite-usb PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_compile_options(mixspan-focusrite-usb-probe PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  endif()
+  add_test(NAME MixSpanFocusriteUsbEnumeration
+    COMMAND mixspan-focusrite-usb-probe --list)
+endif()
