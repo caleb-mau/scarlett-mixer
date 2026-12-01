@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "RtpL16.hpp"
 #include <array>
 #include <cassert>

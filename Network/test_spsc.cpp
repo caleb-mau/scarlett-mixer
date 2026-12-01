@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "SpscPacketQueue.hpp"
 #include <array>
 #include <atomic>
