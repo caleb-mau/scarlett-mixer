@@ -54,5 +54,10 @@ int main(){
     assert(!t.engine.render(t.inputs(),t.outputs(),8193));
     auto invalid=t.outputs();invalid[0].r=nullptr;
     assert(!t.engine.render(t.inputs(),invalid,256));
+    for(unsigned i=0;i<256;++i){
+        const auto bus=static_cast<Bus>(i);
+        const float expected=i==id(Bus::ChatMic)?.2f:0.f;
+        assert(eq(t.engine.peak(bus),expected));
+    }
     std::cout<<"MATRIX_ENGINE_TESTS_OK\n";
 }
