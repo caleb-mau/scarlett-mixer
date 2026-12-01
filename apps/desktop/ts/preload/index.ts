@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("mixspan",Object.freeze({
   command:(payload:unknown)=>ipcRenderer.invoke("mixspan:command",payload),
   docs:()=>ipcRenderer.invoke("mixspan:docs"),
   nativeState:()=>ipcRenderer.invoke("mixspan:native-state"),
+  systemState:()=>ipcRenderer.invoke("mixspan:system-state"),
   refreshDevices:()=>ipcRenderer.invoke("mixspan:refresh-devices"),
   nativeCommand:(payload:unknown)=>ipcRenderer.invoke("mixspan:native-command",payload),
   platform:process.platform

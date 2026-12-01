@@ -52,3 +52,13 @@ The Electron bundle includes compiled dist code, native-host staging binary, bra
 ## Official design source
 
 Framer project: Mixspan | Product Design, Brand identity and Logo exports. The SVGs and design tokens copied in apps/desktop/assets/brand are from the actual current Framer project, not guessed mockups. No font binaries are redistributed. A downloaded brand kit ZIP was not located on the Mac; do not substitute a fabricated file for that source.
+
+## System health and production preflight contract
+
+The production system inventory foundation is implemented in apps/desktop/ts/contracts/system.ts and apps/desktop/ts/main/system/inventory.ts.
+
+The read-only Electron channel named mixspan:system-state wraps actual native OS audio endpoint observations. It returns separate fields for detection evidence, control availability, health and clock status, with a timestamp. OS discovery sets evidence=detected and health/clock=unknown. Nothing is labeled RF-ready, Dante-synced or audio-verified simply because a device name was found.
+
+An internal expected-topology model can distinguish required devices that are missing, stale, or lacking a capability. The expected topology is not yet persisted or editable by end users. Vetted future console/RF/Dante adapters will feed trusted observations into this model, not arbitrary community JSON.
+
+The existing Studio frontend is unchanged. Its design agent can consume the typed systemState preload API when the production overview is connected to real data.

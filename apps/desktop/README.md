@@ -45,3 +45,7 @@ Run npm run build:ts before starting Electron, and npm run check for TypeScript 
 The actual Framer double-M mark and palette tokens are mirrored in assets/brand with source notes. A downloaded MixSpan brand kit archive was not found on the Mac, so the Framer design remains the authoritative visual reference.
 
 For real developer-program and hardware testing paths, see docs/integrations/DEVELOPER-ACCESS.md.
+
+### Unified system inventory (backend only)
+
+The new typed SystemInventory stores device observations and expected-installation checks, and exposes an authenticated read-only systemState IPC call. It does not contact RF devices or Dante, and it does not modify hardware. Unknown health and clocks remain unknown. Expected devices, venue configuration and physical preflight validation still need product/workflow implementation.
