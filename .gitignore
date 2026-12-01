@@ -7,3 +7,6 @@ DriverDist/
 ThirdParty/BlackHole/
 .swiftpm/
 .vscode/
+
+__pycache__/
+*.pyc
