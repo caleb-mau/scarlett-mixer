@@ -2,9 +2,9 @@ name: MixSpan Electron
 on:
   push:
     branches: [main, feature/mixspan-electron]
-    paths: ["apps/desktop/**", "adapters/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
   pull_request:
-    paths: ["apps/desktop/**", "adapters/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
+    paths: ["apps/desktop/**", "adapters/**", "Hardware/**", "scripts/check_registry.py", ".github/workflows/mixspan-electron.yml"]
   workflow_dispatch:
 
 jobs:
@@ -28,6 +28,11 @@ jobs:
       - name: Compile native audio host and run CTest
         working-directory: apps/desktop
         run: npm run build:native
+      - name: Build and test capability-based device adapter registry
+        run: |
+          cmake -S Hardware -B build/device-registry -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/device-registry --config Release
+          ctest --test-dir build/device-registry -C Release --output-on-failure
       - name: Validate desktop application and IPC tests
         working-directory: apps/desktop
         run: npm run check
