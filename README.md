@@ -34,6 +34,8 @@ This starts the real Electron UI. To control live faders, start the existing nat
 
 The legacy SwiftUI application and installers remain available during migration. MixSpan Electron discovers native audio endpoints without SwiftUI, and has an explicit native mic monitor start/stop path; real hardware monitoring still needs live validation before use in production.
 
+**Product/platform planning:** [MixSpan Platform Blueprint](docs/PLATFORM-BLUEPRINT.md) describes the product families, Studio modes, C++/TypeScript interfaces, compatible transport tiers, brand/website direction, and test-gated roadmap. Features marked as plans in that document are not shipped.
+
 ## Architecture
 
 - **Electron control plane:** cross-platform UI, authenticated IPC, scenes, user-facing routing matrix, device registry and controller configuration.
