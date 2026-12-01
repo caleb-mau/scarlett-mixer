@@ -72,7 +72,8 @@ inline std::size_t encodeL16(std::uint8_t *out, std::size_t capacity,
     // Encode little-endian CPU floats as big-endian L16 network samples.
     const int sample = (v >= 1.0f) ? 32767 :
                        (v <= -1.0f) ? -32768 :
-                       static_cast<int>(std::lrint(v * 32768.0f));
+                       std::clamp(static_cast<int>(std::lrint(v * 32768.0f)),
+                                  -32768, 32767);
     const auto bits = static_cast<std::uint16_t>(sample);
     write16(out + kHeaderBytes + i * 2U, bits);
   }
