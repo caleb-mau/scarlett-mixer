@@ -34,3 +34,6 @@
 @media(max-width:1210px){.monitor-controls{grid-template-columns:1fr 1fr}.monitor-toggle{width:100%}}
 
 .monitor-live-status{background:#254736;border-color:#5f9c73;color:#a5e3b8}
+
+.refresh-device-btn{cursor:pointer}
+.refresh-device-btn:hover{border-color:#f28c88;color:#fff}

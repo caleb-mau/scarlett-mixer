@@ -1,6 +1,6 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {nativeCommand,nativeBinary}=require("../native-host.cjs");
+const {NativeHost,nativeCommand,nativeBinary}=require("../native-host.cjs");
 
 test("native routes are strictly mapped to expected graph source and bus",()=>{
   assert.equal(nativeCommand({type:"send",source:"Game",bus:"Broadcast",value:0.25}),
@@ -28,4 +28,25 @@ test("physical monitoring requires explicit valid device and channel choice",()=
   assert.equal(nativeCommand({type:"monitorStop"}),"MONITOR_STOP");
   assert.throws(()=>nativeCommand({type:"monitorStart",captureIndex:-1,playbackIndex:3,inputChannel:1}),RangeError);
   assert.throws(()=>nativeCommand({type:"monitorStart",captureIndex:"1",playbackIndex:3,inputChannel:1}),RangeError);
+});
+
+test("native graph remains fresh without repeated driver scans",async()=>{
+  const host=new NativeHost("/nonexistent");
+  const called=[];
+  host.request=async (line)=>{
+    called.push(line);
+    if(line==="STATE")return {sources:[],buses:[],sends:[]};
+    if(line==="DEVICES")return {devices:[{name:"A test endpoint"}]};
+    if(line==="STREAM_DEVICES")return {capture:[],playback:[]};
+    throw new Error("Unsupported test line");
+  };
+  const first=await host.snapshot();
+  const second=await host.snapshot();
+  assert.equal(first.devices[0].name,"A test endpoint");
+  assert.equal(second.graph.sources.length,0);
+  assert.deepEqual(called,["STATE","DEVICES","STREAM_DEVICES","STATE"]);
+  host.invalidateDevices();
+  await host.snapshot();
+  assert.equal(called.filter((x)=>x==="DEVICES").length,2);
+  assert.equal(called.filter((x)=>x==="STATE").length,3);
 });

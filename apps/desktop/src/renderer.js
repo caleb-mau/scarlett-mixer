@@ -464,6 +464,12 @@ for(const button of document.querySelectorAll(".nav-item[data-view]")){
   });
 }
 $("retry-connection").addEventListener("click",()=>refresh());
+$("refresh-devices").addEventListener("click",async()=>{
+  try{
+    const response=await window.mixspan.refreshDevices();
+    renderNative(response);
+  }catch(error){showError(error);}
+});
 $("monitor-capture").addEventListener("change",()=>refreshMonitorChannelOptions());
 $("monitor-toggle").addEventListener("click",async()=>{
   if(!nativeState?.online)return;

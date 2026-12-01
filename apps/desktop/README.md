@@ -26,3 +26,5 @@ Live monitoring is disabled by default. Code builds and device enumeration have 
 The CMS GitHub workflow mixspan-packages.yml packages unsigned experimental installers on macOS, Windows, and Linux, with native C++ host builds and tests before packaging. It can be triggered manually or on a version tag.
 
 Successful packages are not proof of fully working hardware routing. Windows installers are unsigned, and CI Mac packages are neither Developer ID signed nor notarized. Treat CI artifacts as experimental until testing and signing are complete.
+
+The native service caches physical and virtual device discovery for about 15 seconds between UI status refreshes, avoiding repeated full Core Audio/WASAPI/ALSA scans. The Devices screen provides a manual Refresh button. No additional USB interface claim is made by refresh.

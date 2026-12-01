@@ -62,6 +62,12 @@ class NativeHost {
     this.pending = [];
     this.error = "Native backend is not running";
     this.closed = false;
+    this.cachedDiscovery = null;
+    this.lastDiscovery = 0;
+  }
+  invalidateDevices() {
+    this.cachedDiscovery = null;
+    this.lastDiscovery = 0;
   }
   start() {
     if (this.child) return true;
@@ -84,6 +90,7 @@ class NativeHost {
   }
   fail(reason) {
     this.error = reason;
+    this.invalidateDevices();
     this.closed = true;
     this.child = null;
     for (const request of this.pending.splice(0)) {
@@ -143,12 +150,20 @@ class NativeHost {
     });
   }
   async snapshot() {
-    const [devices,graph,streams] = await Promise.all([
-      this.request("DEVICES"),
-      this.request("STATE"),
-      this.request("STREAM_DEVICES")
-    ]);
-    return {online:true,devices:devices.devices,graph,streams};
+    // Avoid enumerating every physical and virtual audio driver on each
+    // UI state refresh. Graph state remains fresh, device discovery is cached
+    // for 15 seconds and may be manually invalidated on a device-change event.
+    const stale = !this.cachedDiscovery || Date.now()-this.lastDiscovery>15000;
+    const graph = await this.request("STATE");
+    if (stale) {
+      const [devices, streams] = await Promise.all([
+        this.request("DEVICES"),
+        this.request("STREAM_DEVICES")
+      ]);
+      this.cachedDiscovery = {devices:devices.devices,streams};
+      this.lastDiscovery = Date.now();
+    }
+    return {online:true,...this.cachedDiscovery,graph};
   }
   stop() {
     const child=this.child;
