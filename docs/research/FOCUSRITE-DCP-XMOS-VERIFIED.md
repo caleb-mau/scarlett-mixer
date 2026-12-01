@@ -143,3 +143,31 @@ Ghidra's reconstructed code may still contain param_1, uVar and indirect
 function pointer calls; these are not original C++ identifiers or types.
 The newly written USBControl C++ source is the readable, compilable
 cleanroom equivalent for the verified subset of protocol behavior.
+
+## Read-only C++ host-session reconstruction
+
+USBControl/FocusriteDcpSession.hpp builds readable, independently implemented
+C++20 classes for the verified subset of Focusrite host-side behavior:
+
+- IFrameExchange abstracts USB control requests, interrupt acknowledgements,
+  and response fetching. No device I/O is implemented in this module.
+- ReadOnlyDcpSession encodes the verified category/index and sequence framing,
+  checks response sizes, sequence/opcode, device errors, and reserved bytes.
+- ReadOnlyNvmReader reconstructs bounded 0x4005 NVM segment readback from
+  three uint32 fields (segment index, byte offset, length). It cannot issue
+  firmware writes, erases, or resets.
+
+The source is a cleanroom model grounded in recovered host methods, not an
+attempt to compile original Focusrite decompiler output. The original app
+cannot be rebuilt exactly from reconstructed pseudocode. This module is
+transport-independent and can be integrated with a model-validated USB
+implementation later.
+
+USBControl/test_focusrite_session.cpp uses an in-memory fake device, tests
+multi-chunk read reassembly and deliberately malformed replies, and verifies
+that flash program commands are rejected before reaching the transport.
+
+    g++ -std=c++20 -Wall -Wextra -Werror USBControl/test_focusrite_session.cpp -o /tmp/mixspan-focusrite-session
+    /tmp/mixspan-focusrite-session
+
+The test is also included in native CMake/CTest for macOS, Windows and Linux.

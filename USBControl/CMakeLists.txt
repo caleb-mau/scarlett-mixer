@@ -12,3 +12,14 @@ else()
 endif()
 enable_testing()
 add_test(NAME MixSpanFocusriteReadOnlyProtocol COMMAND mixspan-focusrite-dcp-test)
+
+
+# Reconstructed read-only DCP session and bounded firmware read, offline test.
+add_executable(mixspan-focusrite-session-test test_focusrite_session.cpp)
+target_include_directories(mixspan-focusrite-session-test PRIVATE .)
+if(MSVC)
+  target_compile_options(mixspan-focusrite-session-test PRIVATE /W4 /WX)
+else()
+  target_compile_options(mixspan-focusrite-session-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME MixSpanFocusriteDcpSession COMMAND mixspan-focusrite-session-test)
