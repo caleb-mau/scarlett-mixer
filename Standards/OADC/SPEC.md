@@ -43,7 +43,9 @@ and examples/example-manifest.json. Mandatory keys:
 - controls: stable unique paths, semantics, type, units, readable, writable,
   notifiable, requiresConfirmation, and optionally min/max/step/choices.
 
-Control paths MUST be unique. Unknown paths return unknown_control; unknown
+Control paths MUST be unique. Unknown optional manifest fields MUST be ignored
+for backward-compatible minor versions; only documented fields may trigger
+changes. Unknown paths return unknown_control; unknown
 enum values are rejected. Numeric values MUST be finite and checked against
 range and step. A manifest MAY change after a device topology change, in
 which case revision must change and interested subscribers notified.
