@@ -1,4 +1,4 @@
-import {BrowserWindow} from "electron";
+import {app,BrowserWindow} from "electron";
 import path from "node:path";
 
 /** Renderer remains sandboxed and cannot directly access system audio. */
@@ -18,7 +18,7 @@ export function createStudioWindow():BrowserWindow{
       contextIsolation:true,
       nodeIntegration:false,
       webSecurity:true,
-      devTools:!process.env.MIXSPAN_DISABLE_DEVTOOLS
+      devTools:!app.isPackaged
     }
   });
   window.once("ready-to-show",()=>window.show());
