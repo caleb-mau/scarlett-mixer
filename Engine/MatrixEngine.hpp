@@ -102,7 +102,9 @@ public:
 private:
     void apply() noexcept{
         size_t r=read_.load(std::memory_order_relaxed);
-        while(r!=write_.load(std::memory_order_acquire)){
+        // Defer commands published during this batch to the next render.
+        const size_t end=write_.load(std::memory_order_acquire);
+        while(r!=end){
             const auto& c=commands_[r];
             switch(c.kind){
             case Command::Kind::Send: sends_[c.source][c.bus]=c.value;break;
