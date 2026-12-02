@@ -100,10 +100,13 @@ public:
         return peaks_[id(bus)].load(std::memory_order_acquire);
     }
 private:
+    friend struct MatrixCommandBatchTest;
     void apply() noexcept{
-        size_t r=read_.load(std::memory_order_relaxed);
         // Defer commands published during this batch to the next render.
-        const size_t end=write_.load(std::memory_order_acquire);
+        applyUntil(write_.load(std::memory_order_acquire));
+    }
+    void applyUntil(size_t end) noexcept{
+        size_t r=read_.load(std::memory_order_relaxed);
         while(r!=end){
             const auto& c=commands_[r];
             switch(c.kind){
