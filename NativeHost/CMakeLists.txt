@@ -46,3 +46,8 @@ add_test(NAME MixSpanRtpSpscTransportHandoff COMMAND mixspan-rtp-spsc-test)
 # Synthetic independent capture transport; no audio devices opened.
 add_executable(mixspan-capture-transport-test ../Engine/test_capture_transport.cpp)
 add_test(NAME MixSpanCaptureTransport COMMAND mixspan-capture-transport-test)
+
+add_executable(mixspan-capture-concurrent-test ../Engine/test_capture_transport_concurrent.cpp)
+target_link_libraries(mixspan-capture-concurrent-test PRIVATE Threads::Threads)
+add_test(NAME MixSpanCaptureConcurrent COMMAND mixspan-capture-concurrent-test)
+set_tests_properties(MixSpanCaptureConcurrent PROPERTIES TIMEOUT 30)
