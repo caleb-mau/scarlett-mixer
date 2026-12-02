@@ -48,3 +48,6 @@ add_executable(mixspan-matrix-concurrent-test ../Engine/test_matrix_concurrent.c
 target_link_libraries(mixspan-matrix-concurrent-test PRIVATE Threads::Threads)
 add_test(NAME MixSpanMatrixConcurrentCommands COMMAND mixspan-matrix-concurrent-test)
 set_tests_properties(MixSpanMatrixConcurrentCommands PROPERTIES TIMEOUT 30)
+
+add_executable(mixspan-matrix-deferral-test ../Engine/test_matrix_deferral.cpp)
+add_test(NAME MixSpanMatrixCommandDeferral COMMAND mixspan-matrix-deferral-test)
