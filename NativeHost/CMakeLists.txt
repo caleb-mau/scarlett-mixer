@@ -42,3 +42,9 @@ add_executable(mixspan-rtp-spsc-test ../Network/test_spsc.cpp)
 target_include_directories(mixspan-rtp-spsc-test PRIVATE ../Network)
 target_link_libraries(mixspan-rtp-spsc-test PRIVATE Threads::Threads)
 add_test(NAME MixSpanRtpSpscTransportHandoff COMMAND mixspan-rtp-spsc-test)
+
+# Synthetic PCM only: no audio devices or monitoring.
+add_executable(mixspan-matrix-concurrent-test ../Engine/test_matrix_concurrent.cpp)
+target_link_libraries(mixspan-matrix-concurrent-test PRIVATE Threads::Threads)
+add_test(NAME MixSpanMatrixConcurrentCommands COMMAND mixspan-matrix-concurrent-test)
+set_tests_properties(MixSpanMatrixConcurrentCommands PROPERTIES TIMEOUT 30)
