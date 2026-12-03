@@ -32,5 +32,15 @@ int main() {
     check(!bridge.render(engine,inputs,outputs,4));
     check(t.broadcast.consume(l,r,4)==0 && t.chatMic.consume(l,r,4)==0);
     for(int i=0;i<4;++i) check(l[i]==0 && r[i]==0);
+    outputs[id(Bus::Monitor)].r=monitorR;
+    check(bridge.render(engine,inputs,outputs,4));
+    check(bridge.render(engine,inputs,outputs,4));
+    bridge.resetQuiescent();
+    check(t.broadcast.dropped()==0 && t.chatMic.dropped()==0);
+    check(t.broadcast.consume(l,r,4)==0 && t.chatMic.consume(l,r,4)==0);
+    micL[0]=.25f; micR[0]=-.25f;
+    check(bridge.render(engine,inputs,outputs,4));
+    check(t.chatMic.consume(l,r,4)==4 && l[0]==.25f && r[0]==-.25f);
+    check(t.broadcast.consume(l,r,4)==4 && l[0]==0 && r[0]==0);
     std::cout<<"MATRIX_CAPTURE_BRIDGE_OK\n";
 }

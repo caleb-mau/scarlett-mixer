@@ -11,6 +11,12 @@ class MatrixCaptureBridge {
     std::array<float, maxFrames> broadcastL_{}, broadcastR_{}, chatL_{}, chatR_{};
     CaptureTransport<Capacity> transport_;
 public:
+    // Call only after render and both consumers have stopped.
+    void resetQuiescent() noexcept {
+        transport_.resetQuiescent();
+        broadcastL_.fill(0); broadcastR_.fill(0);
+        chatL_.fill(0); chatR_.fill(0);
+    }
     CaptureTransport<Capacity>& transport() noexcept { return transport_; }
     // Owns the two capture output slots; other output slots remain caller-owned.
     bool render(MatrixEngine& engine, const std::array<Input,N>& inputs,

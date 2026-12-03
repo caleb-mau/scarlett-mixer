@@ -20,4 +20,23 @@ int main() {
         check(transport.broadcast.dropped()==static_cast<unsigned>(i+1));
         check(transport.chatMic.dropped()==0);
     }
+    // Restart with unread data, wrapped positions and different drop counts.
+    check(transport.broadcast.publish(a,b,5)==4);
+    check(transport.broadcast.consume(l,r,2)==2);
+    check(transport.broadcast.publish(a,b,2)==2);
+    check(transport.chatMic.publish(b,a,5)==4);
+    transport.resetQuiescent();
+    check(transport.broadcast.dropped()==0 && transport.chatMic.dropped()==0);
+    check(transport.broadcast.consume(l,r,5)==0);
+    for(int i=0;i<5;++i) check(l[i]==0 && r[i]==0);
+    check(transport.chatMic.consume(l,r,5)==0);
+    for(int i=0;i<5;++i) check(l[i]==0 && r[i]==0);
+    check(transport.broadcast.publish(b,a,2)==2);
+    check(transport.broadcast.consume(l,r,5)==2);
+    check(l[0]==-1 && r[1]==2 && l[2]==0 && r[4]==0);
+    check(transport.chatMic.publish(a,b,2)==2);
+    check(transport.chatMic.consume(l,r,5)==2);
+    check(l[0]==1 && r[1]==-2 && l[2]==0 && r[4]==0);
+    transport.resetQuiescent();
+    transport.resetQuiescent();
 }
