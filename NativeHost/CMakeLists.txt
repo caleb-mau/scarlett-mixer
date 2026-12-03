@@ -51,3 +51,7 @@ add_executable(mixspan-capture-concurrent-test ../Engine/test_capture_transport_
 target_link_libraries(mixspan-capture-concurrent-test PRIVATE Threads::Threads)
 add_test(NAME MixSpanCaptureConcurrent COMMAND mixspan-capture-concurrent-test)
 set_tests_properties(MixSpanCaptureConcurrent PROPERTIES TIMEOUT 30)
+
+# Synthetic matrix-to-capture integration, without opening audio devices.
+add_executable(mixspan-matrix-capture-test ../Engine/test_matrix_capture_bridge.cpp)
+add_test(NAME MixSpanMatrixCaptureBridge COMMAND mixspan-matrix-capture-test)
