@@ -47,6 +47,14 @@ public:
         for (auto i = n; i < count; ++i) left[i] = right[i] = 0;
         return n;
     }
+    // Lifecycle only: producer and consumer must be stopped and joined.
+    // Erase retained PCM as well as resetting positions and statistics.
+    void resetQuiescent() noexcept {
+        frames_.fill(Frame{});
+        read_.store(0, std::memory_order_relaxed);
+        write_.store(0, std::memory_order_relaxed);
+        dropped_.store(0, std::memory_order_relaxed);
+    }
     std::size_t dropped() const noexcept {
         return dropped_.load(std::memory_order_relaxed);
     }
@@ -55,5 +63,10 @@ template<std::size_t Capacity>
 struct CaptureTransport {
     StereoCaptureQueue<Capacity> broadcast;
     StereoCaptureQueue<Capacity> chatMic;
+    // Both buses must be quiescent.
+    void resetQuiescent() noexcept {
+        broadcast.resetQuiescent();
+        chatMic.resetQuiescent();
+    }
 };
 }
