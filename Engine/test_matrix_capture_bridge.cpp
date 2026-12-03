@@ -42,5 +42,25 @@ int main() {
     check(bridge.render(engine,inputs,outputs,4));
     check(t.chatMic.consume(l,r,4)==4 && l[0]==.25f && r[0]==-.25f);
     check(t.broadcast.consume(l,r,4)==4 && l[0]==0 && r[0]==0);
+    // A maximum-sized host callback must fit in both independent queues.
+    {
+        constexpr std::size_t frames = 8192;
+        MatrixEngine fullEngine;
+        MatrixCaptureBridge<frames + 1> fullBridge;
+        std::array<Input,N> fullInputs{};
+        std::array<Output,M> fullOutputs{};
+        std::array<float,frames> left{}, right{}, outL{}, outR{};
+        left.fill(.25f); right.fill(-.5f);
+        fullInputs[id(Source::Mic)] = {left.data(), right.data()};
+        check(fullBridge.render(fullEngine, fullInputs, fullOutputs, frames));
+        auto& queues = fullBridge.transport();
+        check(queues.broadcast.dropped() == 0 && queues.chatMic.dropped() == 0);
+        check(queues.broadcast.consume(outL.data(), outR.data(), frames) == frames);
+        for (std::size_t f = 0; f < frames; ++f)
+            check(outL[f] == .25f && outR[f] == -.5f);
+        check(queues.chatMic.consume(outL.data(), outR.data(), frames) == frames);
+        for (std::size_t f = 0; f < frames; ++f)
+            check(outL[f] == .25f && outR[f] == -.5f);
+    }
     std::cout<<"MATRIX_CAPTURE_BRIDGE_OK\n";
 }
